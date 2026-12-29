@@ -13,6 +13,8 @@ const hudLevel = document.getElementById('hud-level');
 const hudShots = document.getElementById('hud-shots');
 const hudTimer = document.getElementById('hud-timer');
 const hudTimerPill = document.getElementById('hud-timer-pill');
+const hudSurge = document.getElementById('hud-surge');
+const hudSurgePill = document.getElementById('hud-surge-pill');
 const hudScore = document.getElementById('hud-score');
 
 const overlay = document.getElementById('overlay');
@@ -59,7 +61,9 @@ let currentLevelIdx = 0;
 let shots = 0;
 let score = 0;
 let timeRemaining = 45;
+let surgeTimer = 20;
 let lastWarningSec = -1;
+let lastSurgeWarnSec = -1;
 let gameStarted = false;
 let levelWon = false;
 let levelFailed = false;
@@ -154,7 +158,9 @@ function loadLevel(idx) {
 
   const lvl = LEVELS[idx];
   timeRemaining = lvl.timeLimit || 45;
+  surgeTimer = 20;
   lastWarningSec = -1;
+  lastSurgeWarnSec = -1;
   cavern.resetWater();
   for (const s of lvl.segments) {
     world.addSegment(s);
@@ -165,6 +171,11 @@ function loadLevel(idx) {
   if (lvl.pendulums) {
     for (const p of lvl.pendulums) {
       world.addPendulum(p);
+    }
+  }
+  if (lvl.levers) {
+    for (const l of lvl.levers) {
+      world.addLever(l);
     }
   }
   world.setGoal(lvl.goal);
@@ -180,6 +191,9 @@ function updateHud() {
   const secs = Math.max(0, Math.ceil(timeRemaining));
   hudTimer.textContent = `${secs}s`;
   hudTimerPill.classList.toggle('warning', secs <= 10 && secs > 0 && gameStarted && !levelWon);
+  const surgeSecs = Math.max(0, Math.ceil(surgeTimer));
+  hudSurge.textContent = `${surgeSecs}s`;
+  hudSurgePill.classList.toggle('warning', surgeSecs <= 3 && gameStarted && !levelWon);
 }
 
 function spawnParticles(x, y, color, count = 10) {
@@ -434,6 +448,23 @@ canvas.addEventListener('pointerdown', (e) => {
   if (!gameStarted || levelWon || !overlay.classList.contains('hidden')) return;
   audio.init();
   const pt = toLogical(e.clientX, e.clientY);
+
+  // Check if clicking an accessible (non-submerged) lever
+  for (const l of world.levers) {
+    if (!l.submerged && Math.hypot(pt.x - l.x, pt.y - l.y) <= 24) {
+      l.active = !l.active;
+      audio.playMechanicalTick(0.85, 'brass', 0.4);
+      const seg = world.segments[l.targetSegmentIndex];
+      if (seg) {
+        const dy = l.active ? -35 : 35;
+        seg.baseY1 += dy;
+        seg.baseY2 += dy;
+        seg.y1 += dy;
+        seg.y2 += dy;
+      }
+      return;
+    }
+  }
 
   // Check if grabbing a movable amber pendulum weight
   for (const p of world.pendulums) {
@@ -690,6 +721,26 @@ function render(dt) {
     ctx.fill();
   }
 
+  // Interactive Levers (disabled when submerged)
+  for (const l of world.levers) {
+    ctx.save();
+    ctx.globalAlpha = l.submerged ? 0.35 : 1;
+    ctx.fillStyle = l.submerged ? '#4b5563' : '#d97706';
+    ctx.fillRect(l.x - 12, l.y - 4, 24, 8);
+    ctx.strokeStyle = l.submerged ? '#6b7280' : '#fef3c7';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(l.x, l.y);
+    ctx.lineTo(l.x + (l.active ? 14 : -14), l.y - 20);
+    ctx.stroke();
+    ctx.fillStyle = l.submerged ? '#6b7280' : l.active ? '#34d399' : '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(l.x + (l.active ? 14 : -14), l.y - 20, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   // 2-Node Pendulums with Movable Amber Weight
   for (const p of world.pendulums) {
     // Rod
@@ -898,6 +949,27 @@ function loop(now) {
   handleKeyboardWeightSlide(dt);
   if (gameStarted && !levelWon && !levelFailed && overlay.classList.contains('hidden')) {
     timeRemaining -= dt;
+    surgeTimer -= dt;
+    const surgeSecs = Math.max(0, Math.ceil(surgeTimer));
+    if (surgeSecs <= 3 && surgeSecs > 0 && surgeSecs !== lastSurgeWarnSec) {
+      lastSurgeWarnSec = surgeSecs;
+      audio.playWarningBeep();
+    }
+    if (surgeTimer <= 0) {
+      surgeTimer = 20;
+      lastSurgeWarnSec = -1;
+      cavern.surgeWater(45);
+      audio.playWaterSplash();
+    }
+
+    for (const l of world.levers) {
+      if (!l.submerged && cavern.waterLevel <= l.y) {
+        l.submerged = true;
+        cavern.spawnSplash(l.x, cavern.waterLevel);
+        audio.playWaterSplash();
+      }
+    }
+
     const secs = Math.max(0, Math.ceil(timeRemaining));
     if (secs <= 10 && secs > 0 && secs !== lastWarningSec) {
       lastWarningSec = secs;

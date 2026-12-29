@@ -36,6 +36,13 @@ export class AmberCavern {
     this.splashes = [];
   }
 
+  surgeWater(amount = 45) {
+    this.waterLevel = Math.max(this.minWaterLevel, this.waterLevel - amount);
+    this.spawnSplash(this.width * 0.25, this.waterLevel);
+    this.spawnSplash(this.width * 0.5, this.waterLevel);
+    this.spawnSplash(this.width * 0.75, this.waterLevel);
+  }
+
   spawnSplash(x, y) {
     for (let i = 0; i < 16; i++) {
       const angle = -Math.PI * (0.15 + Math.random() * 0.7);

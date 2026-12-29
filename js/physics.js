@@ -13,6 +13,7 @@ export class PhysicsWorld {
     this.segments = [];
     this.bumpers = [];
     this.pendulums = [];
+    this.levers = [];
     this.goal = null;
 
     this.onCollision = null;
@@ -30,6 +31,7 @@ export class PhysicsWorld {
     this.segments = [];
     this.bumpers = [];
     this.pendulums = [];
+    this.levers = [];
     this.goal = null;
   }
 
@@ -82,6 +84,18 @@ export class PhysicsWorld {
     };
     this.bumpers.push(bumper);
     return bumper;
+  }
+
+  addLever(opts) {
+    const lever = {
+      x: opts.x,
+      y: opts.y,
+      active: false,
+      submerged: false,
+      targetSegmentIndex: opts.targetSegmentIndex ?? 0,
+    };
+    this.levers.push(lever);
+    return lever;
   }
 
   addPendulum(opts) {

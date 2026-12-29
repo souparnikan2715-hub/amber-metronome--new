@@ -7,7 +7,12 @@ export const LEVELS = [
     goal: { x: 820, y: 170, radius: 30 },
     segments: [
       { x1: 280, y1: 500, x2: 470, y2: 420, thickness: 10, restitution: 0.85 },
-      { x1: 560, y1: 310, x2: 760, y2: 260, thickness: 10, restitution: 0.88 },
+      {
+        x1: 560, y1: 310, x2: 760, y2: 260,
+        thickness: 10,
+        restitution: 0.88,
+        pendulumLink: { pendulumIndex: 0, ampX: 75, ampY: -22 },
+      },
     ],
     bumpers: [
       { x: 480, y: 210, radius: 24, restitution: 1.15 },

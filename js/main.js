@@ -57,8 +57,11 @@ let levelWon = false;
 let isAiming = false;
 let aimEnd = { x: 0, y: 0 };
 let draggedPendulum = null;
+let hoveredPendulum = null;
 let lastSlideTick = 0;
+const keysDown = new Set();
 let particles = [];
+let shockwaves = [];
 let shakeTime = 0;
 let shakeIntensity = 0;
 
@@ -99,6 +102,7 @@ function loadLevel(idx) {
   levelWon = false;
   shots = 0;
   particles = [];
+  shockwaves = [];
   world.clear();
 
   const lvl = LEVELS[idx];
@@ -162,7 +166,10 @@ world.onGoalReached = (ball) => {
   if (levelWon) return;
   levelWon = true;
   audio.playGoal();
-  spawnParticles(world.goal.x, world.goal.y, '#34d399', 28);
+  spawnParticles(world.goal.x, world.goal.y, '#34d399', 36);
+  spawnParticles(world.goal.x, world.goal.y, '#fbbf24', 18);
+  shockwaves.push({ x: world.goal.x, y: world.goal.y, r: world.goal.radius, maxR: 150, alpha: 1, color: '#34d399' });
+  shockwaves.push({ x: world.goal.x, y: world.goal.y, r: world.goal.radius * 0.6, maxR: 110, alpha: 0.9, color: '#fbbf24' });
 
   const bonus = Math.max(100, 500 - (shots - 1) * 75);
   score += bonus;
@@ -255,11 +262,16 @@ btnRestart.addEventListener('click', () => {
 });
 
 window.addEventListener('keydown', (e) => {
+  keysDown.add(e.key);
   if (e.key === 'r' || e.key === 'R') {
     if (gameStarted && overlay.classList.contains('hidden')) {
       loadLevel(currentLevelIdx);
     }
   }
+});
+
+window.addEventListener('keyup', (e) => {
+  keysDown.delete(e.key);
 });
 
 // Audio controls UI
@@ -349,17 +361,27 @@ canvas.addEventListener('pointermove', (e) => {
     const dirY = Math.cos(p.angle);
     const proj = dx * dirX + dy * dirY;
     const newRatio = Math.max(0.25, Math.min(0.95, (proj - p.arm1Len) / p.arm2Len));
-    if (Math.abs(newRatio - p.weightRatio) > 0.03) {
+    if (Math.abs(newRatio - p.targetWeightRatio) > 0.025) {
       const now = performance.now();
       if (now - lastSlideTick > 60) {
         audio.playWeightSlide();
         lastSlideTick = now;
       }
     }
-    p.weightRatio = newRatio;
-    world._syncPendulumCoords(p);
+    p.targetWeightRatio = newRatio;
     return;
   }
+
+  // Hover detection for pendulum weight
+  hoveredPendulum = null;
+  for (const p of world.pendulums) {
+    if (Math.hypot(pt.x - p.wx, pt.y - p.wy) <= p.weightRadius + 16) {
+      hoveredPendulum = p;
+      break;
+    }
+  }
+  canvas.style.cursor = hoveredPendulum ? 'grab' : 'crosshair';
+
   if (!isAiming) return;
   aimEnd = pt;
 });
@@ -428,6 +450,24 @@ function drawSpawnAndAim() {
   ctx.beginPath();
   ctx.arc(spawn.x, spawn.y, 26, 0, Math.PI * 2);
   ctx.stroke();
+  // Shockwaves (tick & goal success)
+  for (let i = shockwaves.length - 1; i >= 0; i--) {
+    const sw = shockwaves[i];
+    sw.r += (sw.maxR - sw.r) * Math.min(1, dt * 6);
+    sw.alpha -= dt * 1.8;
+    if (sw.alpha <= 0) {
+      shockwaves.splice(i, 1);
+      continue;
+    }
+    ctx.globalAlpha = Math.max(0, sw.alpha);
+    ctx.strokeStyle = sw.color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
   ctx.restore();
 
   if (isAiming) {
@@ -495,7 +535,7 @@ function render(dt) {
   for (const seg of world.segments) {
     ctx.lineCap = 'round';
     ctx.lineWidth = seg.thickness;
-    ctx.strokeStyle = seg.oscillate ? '#fbbf24' : '#4b5563';
+    ctx.strokeStyle = seg.oscillate || seg.pendulumLink ? '#fbbf24' : '#4b5563';
     ctx.beginPath();
     ctx.moveTo(seg.x1, seg.y1);
     ctx.lineTo(seg.x2, seg.y2);
@@ -539,12 +579,19 @@ function render(dt) {
     ctx.lineTo(p.tipX, p.tipY);
     ctx.stroke();
 
-    // Node 1 (Top Anchor) & Node 2 (Mid Joint)
+    // Node 1 (Top Anchor) & Node 2 (Mid Joint) + Synchronized Tick Pulse
     [
       { x: p.x1, y: p.y1, r: 8 },
       { x: p.x2, y: p.y2, r: 7 },
     ].forEach((node) => {
-      ctx.fillStyle = '#d97706';
+      if (p.tickPulse > 0.02) {
+        ctx.strokeStyle = `rgba(251, 191, 36, ${(p.tickPulse * 0.75).toFixed(2)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, node.r + (1 - p.tickPulse) * 20, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = p.tickPulse > 0.4 ? '#fef3c7' : '#d97706';
       ctx.beginPath();
       ctx.arc(node.x, node.y, node.r, 0, Math.PI * 2);
       ctx.fill();
@@ -554,9 +601,25 @@ function render(dt) {
     });
 
     // Movable Amber Weight
+    const isActive = draggedPendulum === p || hoveredPendulum === p;
     ctx.save();
+    if (isActive) {
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(p.wx, p.wy, p.weightRadius + 9, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = 'rgba(254, 243, 199, 0.85)';
+      ctx.font = '600 11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('↑/↓ or DRAG', p.wx, p.wy - p.weightRadius - 14);
+    }
+
     ctx.shadowColor = '#f59e0b';
-    ctx.shadowBlur = 18;
+    ctx.shadowBlur = isActive ? 24 : 18;
     ctx.fillStyle = '#f59e0b';
     ctx.beginPath();
     ctx.arc(p.wx, p.wy, p.weightRadius, 0, Math.PI * 2);
@@ -571,7 +634,25 @@ function render(dt) {
     ctx.beginPath();
     ctx.arc(p.wx, p.wy, p.weightRadius * 0.35, 0, Math.PI * 2);
     ctx.fill();
-    ctx.restore();
+    // Shockwaves (tick & goal success)
+  for (let i = shockwaves.length - 1; i >= 0; i--) {
+    const sw = shockwaves[i];
+    sw.r += (sw.maxR - sw.r) * Math.min(1, dt * 6);
+    sw.alpha -= dt * 1.8;
+    if (sw.alpha <= 0) {
+      shockwaves.splice(i, 1);
+      continue;
+    }
+    ctx.globalAlpha = Math.max(0, sw.alpha);
+    ctx.strokeStyle = sw.color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.restore();
   }
 
   drawSpawnAndAim();
@@ -613,7 +694,48 @@ function render(dt) {
   }
   ctx.globalAlpha = 1;
 
+  // Shockwaves (tick & goal success)
+  for (let i = shockwaves.length - 1; i >= 0; i--) {
+    const sw = shockwaves[i];
+    sw.r += (sw.maxR - sw.r) * Math.min(1, dt * 6);
+    sw.alpha -= dt * 1.8;
+    if (sw.alpha <= 0) {
+      shockwaves.splice(i, 1);
+      continue;
+    }
+    ctx.globalAlpha = Math.max(0, sw.alpha);
+    ctx.strokeStyle = sw.color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
   ctx.restore();
+}
+
+function handleKeyboardWeightSlide(dt) {
+  if (!gameStarted || !overlay.classList.contains('hidden') || world.pendulums.length === 0) return;
+  const up = keysDown.has('ArrowUp') || keysDown.has('w') || keysDown.has('W');
+  const down = keysDown.has('ArrowDown') || keysDown.has('s') || keysDown.has('S');
+  if (!up && !down) return;
+
+  const dir = (down ? 1 : 0) - (up ? 1 : 0);
+  if (dir === 0) return;
+
+  for (const p of world.pendulums) {
+    const next = Math.max(0.25, Math.min(0.95, p.targetWeightRatio + dir * dt * 0.65));
+    if (Math.abs(next - p.targetWeightRatio) > 0.0001) {
+      p.targetWeightRatio = next;
+      const now = performance.now();
+      if (now - lastSlideTick > 75) {
+        audio.init();
+        audio.playWeightSlide();
+        lastSlideTick = now;
+      }
+    }
+  }
 }
 
 let lastTime = performance.now();
@@ -622,6 +744,7 @@ function loop(now) {
   lastTime = now;
 
   cavern.update(dt);
+  handleKeyboardWeightSlide(dt);
   if (gameStarted) {
     world.step(dt);
   }

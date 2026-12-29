@@ -58,6 +58,8 @@ export class PhysicsWorld {
       restitution: opts.restitution ?? 0.82,
       // Optional metronome oscillation
       oscillate: opts.oscillate || null, // { type: 'pendulum'|'slide', pivotX, pivotY, length, amp, speed, phase }
+      // Optional link to a 2-node pendulum's position & timing
+      pendulumLink: opts.pendulumLink || null, // { pendulumIndex, ampX, ampY }
     };
     this.segments.push(seg);
     return seg;
@@ -91,6 +93,7 @@ export class PhysicsWorld {
       targetWeightRatio: opts.weightRatio ?? 0.65,
       weightRadius: opts.weightRadius || 20,
       restitution: opts.restitution ?? 0.92,
+      tickPulse: 0,
       // Computed world positions
       x2: opts.x,
       y2: opts.y + (opts.arm1Len || 70),
@@ -142,6 +145,9 @@ export class PhysicsWorld {
     for (const b of this.bumpers) {
       if (b.pulse > 0) b.pulse = Math.max(0, b.pulse - clampedDt * 4);
     }
+    for (const p of this.pendulums) {
+      if (p.tickPulse > 0) p.tickPulse = Math.max(0, p.tickPulse - clampedDt * 3.5);
+    }
     if (this.goal) {
       this.goal.pulse = (this.goal.pulse + clampedDt * 2.5) % (Math.PI * 2);
     }
@@ -166,6 +172,7 @@ export class PhysicsWorld {
 
       // Emit mechanical tick when crossing vertical center
       if ((prevAngle < 0 && p.angle >= 0) || (prevAngle > 0 && p.angle <= 0)) {
+        p.tickPulse = 1;
         if (this.onPendulumTick) {
           this.onPendulumTick(p, Math.min(1, Math.abs(p.angVel) / 2.2));
         }
@@ -175,6 +182,19 @@ export class PhysicsWorld {
 
   _updateOscillators(t) {
     for (const seg of this.segments) {
+      if (seg.pendulumLink) {
+        const p = this.pendulums[seg.pendulumLink.pendulumIndex ?? 0];
+        if (p) {
+          const factor = Math.sin(p.angle);
+          const ox = (seg.pendulumLink.ampX || 0) * factor;
+          const oy = (seg.pendulumLink.ampY || 0) * factor;
+          seg.x1 = seg.baseX1 + ox;
+          seg.y1 = seg.baseY1 + oy;
+          seg.x2 = seg.baseX2 + ox;
+          seg.y2 = seg.baseY2 + oy;
+        }
+        continue;
+      }
       if (!seg.oscillate) continue;
       const osc = seg.oscillate;
       if (osc.type === 'pendulum') {

@@ -169,6 +169,21 @@ export class AudioEngine {
     });
   }
 
+  playMechanicalTick(intensity = 0.7) {
+    if (!this.sfxEnabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const vol = Math.max(0.05, Math.min(0.24, intensity * 0.22));
+    // Crisp escapement tick
+    this._playClick(now, vol, this.sfxGain);
+    this._playTone(185, 'triangle', now, 0.045, vol * 0.65, this.sfxGain, 900);
+  }
+
+  playWeightSlide() {
+    if (!this.sfxEnabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    this._playTone(620, 'sine', now, 0.025, 0.06, this.sfxGain, 1500);
+  }
+
   _playTone(freq, type, startTime, duration, volume, dest, cutoff = 1800) {
     const osc = this.ctx.createOscillator();
     const filter = this.ctx.createBiquadFilter();

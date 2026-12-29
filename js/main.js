@@ -56,6 +56,8 @@ let levelWon = false;
 
 let isAiming = false;
 let aimEnd = { x: 0, y: 0 };
+let draggedPendulum = null;
+let lastSlideTick = 0;
 let particles = [];
 let shakeTime = 0;
 let shakeIntensity = 0;
@@ -106,6 +108,11 @@ function loadLevel(idx) {
   for (const b of lvl.bumpers) {
     world.addBumper(b);
   }
+  if (lvl.pendulums) {
+    for (const p of lvl.pendulums) {
+      world.addPendulum(p);
+    }
+  }
   world.setGoal(lvl.goal);
 
   updateHud();
@@ -133,6 +140,12 @@ function spawnParticles(x, y, color, count = 10) {
     });
   }
 }
+
+world.onPendulumTick = (_p, intensity) => {
+  if (gameStarted && overlay.classList.contains('hidden')) {
+    audio.playMechanicalTick(intensity);
+  }
+};
 
 world.onCollision = ({ x, y, speed, kind }) => {
   audio.playBounce(speed, kind);
@@ -302,11 +315,21 @@ function syncAudioUI() {
   });
 });
 
-// Pointer input for drag-to-aim
+// Pointer input for drag-to-aim and movable pendulum weight
 canvas.addEventListener('pointerdown', (e) => {
   if (!gameStarted || levelWon || !overlay.classList.contains('hidden')) return;
   audio.init();
   const pt = toLogical(e.clientX, e.clientY);
+
+  // Check if grabbing a movable amber pendulum weight
+  for (const p of world.pendulums) {
+    if (Math.hypot(pt.x - p.wx, pt.y - p.wy) <= p.weightRadius + 16) {
+      draggedPendulum = p;
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
+  }
+
   const spawn = LEVELS[currentLevelIdx].spawn;
   const dist = Math.hypot(pt.x - spawn.x, pt.y - spawn.y);
   if (dist < 110) {
@@ -317,11 +340,38 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 canvas.addEventListener('pointermove', (e) => {
+  const pt = toLogical(e.clientX, e.clientY);
+  if (draggedPendulum) {
+    const p = draggedPendulum;
+    const dx = pt.x - p.x1;
+    const dy = pt.y - p.y1;
+    const dirX = Math.sin(p.angle);
+    const dirY = Math.cos(p.angle);
+    const proj = dx * dirX + dy * dirY;
+    const newRatio = Math.max(0.25, Math.min(0.95, (proj - p.arm1Len) / p.arm2Len));
+    if (Math.abs(newRatio - p.weightRatio) > 0.03) {
+      const now = performance.now();
+      if (now - lastSlideTick > 60) {
+        audio.playWeightSlide();
+        lastSlideTick = now;
+      }
+    }
+    p.weightRatio = newRatio;
+    world._syncPendulumCoords(p);
+    return;
+  }
   if (!isAiming) return;
-  aimEnd = toLogical(e.clientX, e.clientY);
+  aimEnd = pt;
 });
 
 canvas.addEventListener('pointerup', (e) => {
+  if (draggedPendulum) {
+    draggedPendulum = null;
+    if (canvas.hasPointerCapture(e.pointerId)) {
+      canvas.releasePointerCapture(e.pointerId);
+    }
+    return;
+  }
   if (!isAiming) return;
   isAiming = false;
   if (canvas.hasPointerCapture(e.pointerId)) {
@@ -476,6 +526,52 @@ function render(dt) {
     ctx.beginPath();
     ctx.arc(b.x, b.y, r * 0.4, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  // 2-Node Pendulums with Movable Amber Weight
+  for (const p of world.pendulums) {
+    // Rod
+    ctx.strokeStyle = '#9ca3af';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(p.x1, p.y1);
+    ctx.lineTo(p.tipX, p.tipY);
+    ctx.stroke();
+
+    // Node 1 (Top Anchor) & Node 2 (Mid Joint)
+    [
+      { x: p.x1, y: p.y1, r: 8 },
+      { x: p.x2, y: p.y2, r: 7 },
+    ].forEach((node) => {
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, node.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fef3c7';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    });
+
+    // Movable Amber Weight
+    ctx.save();
+    ctx.shadowColor = '#f59e0b';
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.arc(p.wx, p.wy, p.weightRadius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.strokeStyle = '#fef3c7';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#fef3c7';
+    ctx.beginPath();
+    ctx.arc(p.wx, p.wy, p.weightRadius * 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   drawSpawnAndAim();

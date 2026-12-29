@@ -11,10 +11,12 @@ export class PhysicsWorld {
     this.balls = [];
     this.segments = [];
     this.bumpers = [];
+    this.pendulums = [];
     this.goal = null;
 
     this.onCollision = null;
     this.onGoalReached = null;
+    this.onPendulumTick = null;
     this.time = 0;
   }
 
@@ -22,6 +24,7 @@ export class PhysicsWorld {
     this.balls = [];
     this.segments = [];
     this.bumpers = [];
+    this.pendulums = [];
     this.goal = null;
   }
 
@@ -72,6 +75,47 @@ export class PhysicsWorld {
     return bumper;
   }
 
+  addPendulum(opts) {
+    const p = {
+      // Node 1: top anchor
+      x1: opts.x,
+      y1: opts.y,
+      // Node 2: mid-joint
+      arm1Len: opts.arm1Len || 70,
+      arm2Len: opts.arm2Len || 170,
+      angle: opts.angle ?? 0.55,
+      angVel: opts.angVel ?? 0,
+      damping: opts.damping ?? 0.002,
+      // Movable amber weight ratio along arm2 (0.25 .. 0.95)
+      weightRatio: opts.weightRatio ?? 0.65,
+      weightRadius: opts.weightRadius || 20,
+      restitution: opts.restitution ?? 0.92,
+      // Computed world positions
+      x2: opts.x,
+      y2: opts.y + (opts.arm1Len || 70),
+      tipX: opts.x,
+      tipY: opts.y + (opts.arm1Len || 70) + (opts.arm2Len || 170),
+      wx: opts.x,
+      wy: opts.y + (opts.arm1Len || 70) + (opts.arm2Len || 170) * (opts.weightRatio ?? 0.65),
+    };
+    this._syncPendulumCoords(p);
+    this.pendulums.push(p);
+    return p;
+  }
+
+  _syncPendulumCoords(p) {
+    const sinA = Math.sin(p.angle);
+    const cosA = Math.cos(p.angle);
+    p.x2 = p.x1 + sinA * p.arm1Len;
+    p.y2 = p.y1 + cosA * p.arm1Len;
+    const totalLen = p.arm1Len + p.arm2Len;
+    p.tipX = p.x1 + sinA * totalLen;
+    p.tipY = p.y1 + cosA * totalLen;
+    const weightDist = p.arm1Len + p.arm2Len * p.weightRatio;
+    p.wx = p.x1 + sinA * weightDist;
+    p.wy = p.y1 + cosA * weightDist;
+  }
+
   setGoal(opts) {
     this.goal = {
       x: opts.x,
@@ -88,6 +132,7 @@ export class PhysicsWorld {
     for (let s = 0; s < this.subSteps; s++) {
       this.time += subDt;
       this._updateOscillators(this.time);
+      this._updatePendulums(subDt);
       this._integrateBalls(subDt);
       this._resolveCollisions();
     }
@@ -98,6 +143,24 @@ export class PhysicsWorld {
     }
     if (this.goal) {
       this.goal.pulse = (this.goal.pulse + clampedDt * 2.5) % (Math.PI * 2);
+    }
+  }
+
+  _updatePendulums(dt) {
+    for (const p of this.pendulums) {
+      const prevAngle = p.angle;
+      const effLen = Math.max(80, p.arm1Len + p.arm2Len * p.weightRatio);
+      const angAcc = -(this.gravity / effLen) * Math.sin(p.angle) - p.damping * p.angVel;
+      p.angVel += angAcc * dt;
+      p.angle += p.angVel * dt;
+      this._syncPendulumCoords(p);
+
+      // Emit mechanical tick when crossing vertical center
+      if ((prevAngle < 0 && p.angle >= 0) || (prevAngle > 0 && p.angle <= 0)) {
+        if (this.onPendulumTick) {
+          this.onPendulumTick(p, Math.min(1, Math.abs(p.angVel) / 2.2));
+        }
+      }
     }
   }
 
@@ -243,7 +306,58 @@ export class PhysicsWorld {
         }
       }
 
-      // 3. Ball vs Goal
+      // 3. Ball vs Pendulums (rod + movable amber weight)
+      for (const p of this.pendulums) {
+        // Rod collision
+        const abx = p.tipX - p.x1;
+        const aby = p.tipY - p.y1;
+        const abLenSq = abx * abx + aby * aby;
+        if (abLenSq > 0) {
+          const t = Math.max(0, Math.min(1, ((ball.x - p.x1) * abx + (ball.y - p.y1) * aby) / abLenSq));
+          const cx = p.x1 + t * abx;
+          const cy = p.y1 + t * aby;
+          const dx = ball.x - cx;
+          const dy = ball.y - cy;
+          const distSq = dx * dx + dy * dy;
+          const minDist = ball.radius + 5;
+          if (distSq < minDist * minDist && distSq > 1e-6) {
+            const dist = Math.sqrt(distSq);
+            const nx = dx / dist;
+            const ny = dy / dist;
+            ball.x += nx * (minDist - dist);
+            ball.y += ny * (minDist - dist);
+            const vn = ball.vx * nx + ball.vy * ny;
+            if (vn < 0) {
+              const j = -(1 + p.restitution) * vn;
+              ball.vx += j * nx;
+              ball.vy += j * ny;
+              this._emitCollision(cx, cy, Math.abs(vn), 'segment');
+            }
+          }
+        }
+
+        // Movable amber weight collision
+        const wdx = ball.x - p.wx;
+        const wdy = ball.y - p.wy;
+        const wDistSq = wdx * wdx + wdy * wdy;
+        const wMinDist = ball.radius + p.weightRadius;
+        if (wDistSq < wMinDist * wMinDist && wDistSq > 1e-6) {
+          const wDist = Math.sqrt(wDistSq);
+          const nx = wdx / wDist;
+          const ny = wdy / wDist;
+          ball.x += nx * (wMinDist - wDist);
+          ball.y += ny * (wMinDist - wDist);
+          const vn = ball.vx * nx + ball.vy * ny;
+          if (vn < 0) {
+            const j = -(1 + 1.12) * vn;
+            ball.vx += j * nx;
+            ball.vy += j * ny;
+            this._emitCollision(p.wx + nx * p.weightRadius, p.wy + ny * p.weightRadius, Math.abs(vn), 'bumper');
+          }
+        }
+      }
+
+      // 4. Ball vs Goal
       if (this.goal) {
         const dx = ball.x - this.goal.x;
         const dy = ball.y - this.goal.y;

@@ -12,6 +12,9 @@ export const LEVELS = [
     bumpers: [
       { x: 480, y: 210, radius: 24, restitution: 1.15 },
     ],
+    pendulums: [
+      { x: 480, y: 60, arm1Len: 65, arm2Len: 165, angle: 0.65, weightRatio: 0.65 },
+    ],
   },
   {
     name: 'Bumper Ricochet',

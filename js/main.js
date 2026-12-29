@@ -43,6 +43,7 @@ const menuViews = {
   instructions: document.getElementById('menu-instructions'),
   settings: document.getElementById('menu-settings'),
   credits: document.getElementById('menu-credits'),
+  pause: document.getElementById('menu-pause'),
   result: document.getElementById('menu-result'),
 };
 
@@ -321,6 +322,7 @@ world.onGoalReached = (ball) => {
 
   const isLast = currentLevelIdx >= LEVELS.length - 1;
   setTimeout(() => {
+    if (isLast) audio.playVictoryMusic();
     resultStars.textContent = '★'.repeat(starsEarned) + '☆'.repeat(3 - starsEarned);
     const achText = newAch.length ? ` • 🏆 ${newAch.join(', ')}` : '';
     resultReward.textContent = `${rewardMsg} • ${accuracy}% Accuracy${achText}`;
@@ -422,8 +424,35 @@ btnRestart.addEventListener('click', () => {
   loadLevel(currentLevelIdx);
 });
 
+document.getElementById('btn-pause').addEventListener('click', () => {
+  if (!gameStarted || levelWon || levelFailed) return;
+  if (overlay.classList.contains('hidden')) {
+    showMenuView('pause', 'PAUSED', 'AMBER METRONOME');
+  } else if (!menuViews.pause.classList.contains('hidden')) {
+    overlay.classList.add('hidden');
+  }
+});
+
+document.getElementById('btn-resume').addEventListener('click', () => {
+  audio.init();
+  overlay.classList.add('hidden');
+});
+
+document.getElementById('btn-pause-restart').addEventListener('click', () => {
+  startLevel(currentLevelIdx);
+});
+
 window.addEventListener('keydown', (e) => {
   keysDown.add(e.key);
+  if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+    if (gameStarted && !levelWon && !levelFailed) {
+      if (overlay.classList.contains('hidden')) {
+        showMenuView('pause', 'PAUSED', 'AMBER METRONOME');
+      } else if (!menuViews.pause.classList.contains('hidden')) {
+        overlay.classList.add('hidden');
+      }
+    }
+  }
   if (e.key === 'r' || e.key === 'R') {
     if (gameStarted && overlay.classList.contains('hidden')) {
       loadLevel(currentLevelIdx);
@@ -1144,7 +1173,7 @@ function loop(now) {
     updateHud();
   }
 
-  if (gameStarted) {
+  if (gameStarted && overlay.classList.contains('hidden')) {
     // Dynamic tempo modulation scaled by level difficulty
     const baseTempo = 1.0 + currentLevelIdx * 0.08;
     const tempo = baseTempo + 0.22 * Math.sin(world.time * 0.25);

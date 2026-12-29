@@ -189,6 +189,15 @@ export class AudioEngine {
     });
   }
 
+  playVictoryMusic() {
+    if (!this.sfxEnabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const fanfare = [440, 554.37, 659.25, 880, 659.25, 880, 1108.73];
+    fanfare.forEach((freq, i) => {
+      this._playTone(freq, 'triangle', now + i * 0.11, 0.45, 0.2, this.sfxGain, 3400);
+    });
+  }
+
   playMechanicalTick(intensity = 0.7, tone = 'brass', weightRatio = 0.65) {
     if (!this.sfxEnabled || !this.ctx) return;
     const now = this.ctx.currentTime;

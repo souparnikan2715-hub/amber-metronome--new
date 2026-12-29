@@ -38,6 +38,9 @@
       </div>
 
       <div class="hud-actions">
+        <button id="btn-pause" class="icon-btn" title="Pause (P / Esc)" aria-label="Pause">
+          ⏸
+        </button>
         <button id="btn-restart" class="icon-btn" title="Restart Level (R)" aria-label="Restart Level">
           ↻
         </button>
@@ -149,6 +152,16 @@
               <p>Built with HTML5, CSS3 &amp; Vanilla ES Modules</p>
             </div>
             <button class="secondary-btn menu-back-btn" data-back>BACK TO MENU</button>
+          </div>
+
+          <!-- Pause View -->
+          <div id="menu-pause" class="menu-view hidden">
+            <p class="menu-subtitle">Game Paused</p>
+            <nav class="menu-nav" aria-label="Pause Menu">
+              <button id="btn-resume" class="primary-btn menu-btn">RESUME</button>
+              <button id="btn-pause-restart" class="secondary-btn menu-btn">RESTART LEVEL</button>
+              <button class="secondary-btn menu-btn" data-back>MAIN MENU</button>
+            </nav>
           </div>
 
           <!-- Level Complete / Victory View -->

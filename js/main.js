@@ -193,6 +193,12 @@ world.onPendulumTick = (p, intensity) => {
   }
 };
 
+world.onPlatformTick = () => {
+  if (gameStarted && overlay.classList.contains('hidden')) {
+    audio.playMechanicalTick(0.42, 'copper', 0.5);
+  }
+};
+
 world.onCollision = ({ x, y, speed, kind }) => {
   audio.playBounce(speed, kind);
   const color = kind === 'bumper' ? '#fbbf24' : '#f59e0b';
@@ -612,7 +618,7 @@ function render(dt) {
     ctx.stroke();
   }
 
-  // Segments
+  // Segments + Visual Rhythm Indicators
   for (const seg of world.segments) {
     ctx.lineCap = 'round';
     ctx.lineWidth = seg.thickness;
@@ -621,6 +627,16 @@ function render(dt) {
     ctx.moveTo(seg.x1, seg.y1);
     ctx.lineTo(seg.x2, seg.y2);
     ctx.stroke();
+
+    if (seg.oscillate && seg.rhythmPulse > 0.02) {
+      const mx = (seg.x1 + seg.x2) * 0.5;
+      const my = (seg.y1 + seg.y2) * 0.5;
+      ctx.strokeStyle = `rgba(251, 191, 36, ${(seg.rhythmPulse * 0.8).toFixed(2)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(mx, my, 8 + (1 - seg.rhythmPulse) * 18, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     if (seg.oscillate && seg.oscillate.type === 'pendulum') {
       ctx.fillStyle = '#f59e0b';

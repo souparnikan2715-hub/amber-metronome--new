@@ -17,6 +17,7 @@ export class PhysicsWorld {
     this.onCollision = null;
     this.onGoalReached = null;
     this.onPendulumTick = null;
+    this.onPlatformTick = null;
     this.time = 0;
   }
 
@@ -60,6 +61,8 @@ export class PhysicsWorld {
       oscillate: opts.oscillate || null, // { type: 'pendulum'|'slide', pivotX, pivotY, length, amp, speed, phase }
       // Optional link to a 2-node pendulum's position & timing
       pendulumLink: opts.pendulumLink || null, // { pendulumIndex, ampX, ampY }
+      rhythmPulse: 0,
+      _prevWave: 0,
     };
     this.segments.push(seg);
     return seg;
@@ -150,6 +153,9 @@ export class PhysicsWorld {
     for (const p of this.pendulums) {
       if (p.tickPulse > 0) p.tickPulse = Math.max(0, p.tickPulse - clampedDt * 3.5);
     }
+    for (const seg of this.segments) {
+      if (seg.rhythmPulse > 0) seg.rhythmPulse = Math.max(0, seg.rhythmPulse - clampedDt * 4);
+    }
     if (this.goal) {
       this.goal.pulse = (this.goal.pulse + clampedDt * 2.5) % (Math.PI * 2);
     }
@@ -199,8 +205,17 @@ export class PhysicsWorld {
       }
       if (!seg.oscillate) continue;
       const osc = seg.oscillate;
+      const wave = Math.sin(t * osc.speed + (osc.phase || 0));
+      if ((seg._prevWave < 0 && wave >= 0) || (seg._prevWave > 0 && wave <= 0)) {
+        seg.rhythmPulse = 1;
+        if (this.onPlatformTick) {
+          this.onPlatformTick(seg);
+        }
+      }
+      seg._prevWave = wave;
+
       if (osc.type === 'pendulum') {
-        const angle = Math.sin(t * osc.speed + (osc.phase || 0)) * osc.amp;
+        const angle = wave * osc.amp;
         const dx = Math.sin(angle) * osc.length;
         const dy = Math.cos(angle) * osc.length;
         seg.x1 = osc.pivotX;
@@ -208,7 +223,7 @@ export class PhysicsWorld {
         seg.x2 = osc.pivotX + dx;
         seg.y2 = osc.pivotY + dy;
       } else if (osc.type === 'slide') {
-        const offset = Math.sin(t * osc.speed + (osc.phase || 0)) * osc.amp;
+        const offset = wave * osc.amp;
         const nx = osc.axisX ?? 1;
         const ny = osc.axisY ?? 0;
         seg.x1 = seg.baseX1 + nx * offset;

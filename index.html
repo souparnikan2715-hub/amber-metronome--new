@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Amber Metronome — Canvas2D Physics Game</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="hud-bar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <h1>AMBER METRONOME</h1>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <span class="stat-label">LEVEL</span>
+          <span id="hud-level" class="stat-value">1 / 5</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">SHOTS</span>
+          <span id="hud-shots" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">SCORE</span>
+          <span id="hud-score" class="stat-value">0</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-restart" class="icon-btn" title="Restart Level (R)" aria-label="Restart Level">
+          ↻
+        </button>
+        <button id="btn-audio-toggle" class="icon-btn" title="Audio Controls" aria-label="Audio Controls">
+          🔊
+        </button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Sound Controls Popover -->
+      <aside id="audio-panel" class="audio-panel hidden" aria-label="Sound Controls">
+        <div class="panel-header">
+          <span>SOUND CONTROLS</span>
+          <button id="btn-close-audio" class="close-btn" aria-label="Close">✕</button>
+        </div>
+        <div class="control-row">
+          <label for="toggle-music">Background Music</label>
+          <input type="checkbox" id="toggle-music" checked />
+        </div>
+        <div class="control-row">
+          <label for="toggle-sfx">Sound Effects</label>
+          <input type="checkbox" id="toggle-sfx" checked />
+        </div>
+        <div class="control-row slider-row">
+          <label for="slider-master">Master Volume</label>
+          <input type="range" id="slider-master" min="0" max="1" step="0.01" value="0.7" />
+        </div>
+        <div class="control-row slider-row">
+          <label for="slider-music">Music Volume</label>
+          <input type="range" id="slider-music" min="0" max="1" step="0.01" value="0.45" />
+        </div>
+      </aside>
+
+      <!-- Start / Level Complete Overlay -->
+      <div id="overlay" class="overlay">
+        <div class="overlay-card">
+          <div class="overlay-badge" id="overlay-badge">PHYSICS ARCADE</div>
+          <h2 id="overlay-title">AMBER METRONOME</h2>
+          <p id="overlay-desc">
+            Drag from the launch zone to aim and release to fire an amber orb.
+            Ricochet off deflectors, ride oscillating pendulums, and hit the resonant goal.
+          </p>
+          <div class="overlay-actions">
+            <button id="btn-primary" class="primary-btn">START GAME</button>
+            <button id="btn-secondary" class="secondary-btn hidden">REPLAY LEVEL</button>
+          </div>
+          <p class="overlay-hint">Controls: Drag &amp; Release to Launch • R to Restart</p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

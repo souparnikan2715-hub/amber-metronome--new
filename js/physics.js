@@ -1,0 +1,264 @@
+// Lightweight, deterministic 2D rigid-body physics engine for Canvas2D
+
+export class PhysicsWorld {
+  constructor(width = 960, height = 600) {
+    this.width = width;
+    this.height = height;
+    this.gravity = 760; // px/s^2
+    this.airDrag = 0.999;
+    this.subSteps = 4;
+
+    this.balls = [];
+    this.segments = [];
+    this.bumpers = [];
+    this.goal = null;
+
+    this.onCollision = null;
+    this.onGoalReached = null;
+    this.time = 0;
+  }
+
+  clear() {
+    this.balls = [];
+    this.segments = [];
+    this.bumpers = [];
+    this.goal = null;
+  }
+
+  addBall(opts) {
+    const ball = {
+      x: opts.x,
+      y: opts.y,
+      vx: opts.vx || 0,
+      vy: opts.vy || 0,
+      radius: opts.radius || 14,
+      restitution: opts.restitution ?? 0.78,
+      friction: opts.friction ?? 0.992,
+      active: true,
+      trail: [],
+    };
+    this.balls.push(ball);
+    return ball;
+  }
+
+  addSegment(opts) {
+    const seg = {
+      x1: opts.x1,
+      y1: opts.y1,
+      x2: opts.x2,
+      y2: opts.y2,
+      baseX1: opts.x1,
+      baseY1: opts.y1,
+      baseX2: opts.x2,
+      baseY2: opts.y2,
+      thickness: opts.thickness || 8,
+      restitution: opts.restitution ?? 0.82,
+      // Optional metronome oscillation
+      oscillate: opts.oscillate || null, // { type: 'pendulum'|'slide', pivotX, pivotY, length, amp, speed, phase }
+    };
+    this.segments.push(seg);
+    return seg;
+  }
+
+  addBumper(opts) {
+    const bumper = {
+      x: opts.x,
+      y: opts.y,
+      radius: opts.radius || 24,
+      restitution: opts.restitution ?? 1.15,
+      pulse: 0,
+    };
+    this.bumpers.push(bumper);
+    return bumper;
+  }
+
+  setGoal(opts) {
+    this.goal = {
+      x: opts.x,
+      y: opts.y,
+      radius: opts.radius || 28,
+      pulse: 0,
+    };
+  }
+
+  step(dt) {
+    const clampedDt = Math.min(dt, 0.033);
+    const subDt = clampedDt / this.subSteps;
+
+    for (let s = 0; s < this.subSteps; s++) {
+      this.time += subDt;
+      this._updateOscillators(this.time);
+      this._integrateBalls(subDt);
+      this._resolveCollisions();
+    }
+
+    // Decay visual pulses
+    for (const b of this.bumpers) {
+      if (b.pulse > 0) b.pulse = Math.max(0, b.pulse - clampedDt * 4);
+    }
+    if (this.goal) {
+      this.goal.pulse = (this.goal.pulse + clampedDt * 2.5) % (Math.PI * 2);
+    }
+  }
+
+  _updateOscillators(t) {
+    for (const seg of this.segments) {
+      if (!seg.oscillate) continue;
+      const osc = seg.oscillate;
+      if (osc.type === 'pendulum') {
+        const angle = Math.sin(t * osc.speed + (osc.phase || 0)) * osc.amp;
+        const dx = Math.sin(angle) * osc.length;
+        const dy = Math.cos(angle) * osc.length;
+        seg.x1 = osc.pivotX;
+        seg.y1 = osc.pivotY;
+        seg.x2 = osc.pivotX + dx;
+        seg.y2 = osc.pivotY + dy;
+      } else if (osc.type === 'slide') {
+        const offset = Math.sin(t * osc.speed + (osc.phase || 0)) * osc.amp;
+        const nx = osc.axisX ?? 1;
+        const ny = osc.axisY ?? 0;
+        seg.x1 = seg.baseX1 + nx * offset;
+        seg.y1 = seg.baseY1 + ny * offset;
+        seg.x2 = seg.baseX2 + nx * offset;
+        seg.y2 = seg.baseY2 + ny * offset;
+      }
+    }
+  }
+
+  _integrateBalls(dt) {
+    for (const ball of this.balls) {
+      if (!ball.active) continue;
+      ball.vy += this.gravity * dt;
+      ball.vx *= this.airDrag;
+      ball.vy *= this.airDrag;
+
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+
+      // Record trail every few frames
+      if (Math.random() < 0.45) {
+        ball.trail.push({ x: ball.x, y: ball.y, alpha: 0.7 });
+        if (ball.trail.length > 18) ball.trail.shift();
+      }
+      for (const p of ball.trail) {
+        p.alpha *= 0.94;
+      }
+
+      // World bounds
+      if (ball.x - ball.radius < 0) {
+        ball.x = ball.radius;
+        ball.vx = Math.abs(ball.vx) * ball.restitution;
+        this._emitCollision(ball.x, ball.y, Math.abs(ball.vx), 'wall');
+      } else if (ball.x + ball.radius > this.width) {
+        ball.x = this.width - ball.radius;
+        ball.vx = -Math.abs(ball.vx) * ball.restitution;
+        this._emitCollision(ball.x, ball.y, Math.abs(ball.vx), 'wall');
+      }
+
+      if (ball.y - ball.radius < 0) {
+        ball.y = ball.radius;
+        ball.vy = Math.abs(ball.vy) * ball.restitution;
+        this._emitCollision(ball.x, ball.y, Math.abs(ball.vy), 'wall');
+      } else if (ball.y - ball.radius > this.height + 60) {
+        // Fell out of bottom
+        ball.active = false;
+      }
+    }
+  }
+
+  _resolveCollisions() {
+    for (const ball of this.balls) {
+      if (!ball.active) continue;
+
+      // 1. Ball vs Segments
+      for (const seg of this.segments) {
+        const abx = seg.x2 - seg.x1;
+        const aby = seg.y2 - seg.y1;
+        const abLenSq = abx * abx + aby * aby;
+        if (abLenSq === 0) continue;
+
+        const apx = ball.x - seg.x1;
+        const apy = ball.y - seg.y1;
+        const t = Math.max(0, Math.min(1, (apx * abx + apy * aby) / abLenSq));
+
+        const closestX = seg.x1 + t * abx;
+        const closestY = seg.y1 + t * aby;
+
+        const dx = ball.x - closestX;
+        const dy = ball.y - closestY;
+        const distSq = dx * dx + dy * dy;
+        const minDist = ball.radius + seg.thickness * 0.5;
+
+        if (distSq < minDist * minDist && distSq > 1e-6) {
+          const dist = Math.sqrt(distSq);
+          const nx = dx / dist;
+          const ny = dy / dist;
+
+          // Positional correction
+          const overlap = minDist - dist;
+          ball.x += nx * overlap;
+          ball.y += ny * overlap;
+
+          // Velocity reflection
+          const vn = ball.vx * nx + ball.vy * ny;
+          if (vn < 0) {
+            const e = Math.min(ball.restitution, seg.restitution);
+            const j = -(1 + e) * vn;
+            ball.vx += j * nx;
+            ball.vy += j * ny;
+
+            // Tangential friction
+            ball.vx *= seg.friction ?? 0.995;
+            ball.vy *= seg.friction ?? 0.995;
+
+            this._emitCollision(closestX, closestY, Math.abs(vn), 'segment');
+          }
+        }
+      }
+
+      // 2. Ball vs Bumpers
+      for (const bumper of this.bumpers) {
+        const dx = ball.x - bumper.x;
+        const dy = ball.y - bumper.y;
+        const distSq = dx * dx + dy * dy;
+        const minDist = ball.radius + bumper.radius;
+
+        if (distSq < minDist * minDist && distSq > 1e-6) {
+          const dist = Math.sqrt(distSq);
+          const nx = dx / dist;
+          const ny = dy / dist;
+
+          const overlap = minDist - dist;
+          ball.x += nx * overlap;
+          ball.y += ny * overlap;
+
+          const vn = ball.vx * nx + ball.vy * ny;
+          if (vn < 0) {
+            const j = -(1 + bumper.restitution) * vn;
+            ball.vx += j * nx;
+            ball.vy += j * ny;
+            bumper.pulse = 1;
+            this._emitCollision(bumper.x + nx * bumper.radius, bumper.y + ny * bumper.radius, Math.abs(vn), 'bumper');
+          }
+        }
+      }
+
+      // 3. Ball vs Goal
+      if (this.goal) {
+        const dx = ball.x - this.goal.x;
+        const dy = ball.y - this.goal.y;
+        const minDist = ball.radius + this.goal.radius * 0.75;
+        if (dx * dx + dy * dy < minDist * minDist) {
+          ball.active = false;
+          if (this.onGoalReached) this.onGoalReached(ball);
+        }
+      }
+    }
+  }
+
+  _emitCollision(x, y, impactSpeed, kind) {
+    if (impactSpeed > 45 && this.onCollision) {
+      this.onCollision({ x, y, speed: impactSpeed, kind });
+    }
+  }
+}

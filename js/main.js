@@ -1,0 +1,464 @@
+import { PhysicsWorld } from './physics.js';
+import { AudioEngine } from './audio.js';
+import { LEVELS } from './levels.js';
+
+const LOGICAL_W = 960;
+const LOGICAL_H = 600;
+
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+
+const hudLevel = document.getElementById('hud-level');
+const hudShots = document.getElementById('hud-shots');
+const hudScore = document.getElementById('hud-score');
+
+const overlay = document.getElementById('overlay');
+const overlayBadge = document.getElementById('overlay-badge');
+const overlayTitle = document.getElementById('overlay-title');
+const overlayDesc = document.getElementById('overlay-desc');
+const btnPrimary = document.getElementById('btn-primary');
+const btnSecondary = document.getElementById('btn-secondary');
+
+const btnRestart = document.getElementById('btn-restart');
+const btnAudioToggle = document.getElementById('btn-audio-toggle');
+const btnCloseAudio = document.getElementById('btn-close-audio');
+const audioPanel = document.getElementById('audio-panel');
+const toggleMusic = document.getElementById('toggle-music');
+const toggleSfx = document.getElementById('toggle-sfx');
+const sliderMaster = document.getElementById('slider-master');
+const sliderMusic = document.getElementById('slider-music');
+
+const world = new PhysicsWorld(LOGICAL_W, LOGICAL_H);
+const audio = new AudioEngine();
+
+let currentLevelIdx = 0;
+let shots = 0;
+let score = 0;
+let gameStarted = false;
+let levelWon = false;
+
+let isAiming = false;
+let aimEnd = { x: 0, y: 0 };
+let particles = [];
+let shakeTime = 0;
+let shakeIntensity = 0;
+
+// Responsive Canvas2D scaling
+let viewScale = 1;
+let viewOffsetX = 0;
+let viewOffsetY = 0;
+
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+  canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+
+  const scaleX = canvas.width / LOGICAL_W;
+  const scaleY = canvas.height / LOGICAL_H;
+  viewScale = Math.min(scaleX, scaleY);
+  viewOffsetX = (canvas.width - LOGICAL_W * viewScale) * 0.5;
+  viewOffsetY = (canvas.height - LOGICAL_H * viewScale) * 0.5;
+}
+
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function toLogical(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = canvas.width / rect.width;
+  const cx = (clientX - rect.left) * dpr;
+  const cy = (clientY - rect.top) * dpr;
+  return {
+    x: (cx - viewOffsetX) / viewScale,
+    y: (cy - viewOffsetY) / viewScale,
+  };
+}
+
+function loadLevel(idx) {
+  currentLevelIdx = idx;
+  levelWon = false;
+  shots = 0;
+  particles = [];
+  world.clear();
+
+  const lvl = LEVELS[idx];
+  for (const s of lvl.segments) {
+    world.addSegment(s);
+  }
+  for (const b of lvl.bumpers) {
+    world.addBumper(b);
+  }
+  world.setGoal(lvl.goal);
+
+  updateHud();
+}
+
+function updateHud() {
+  hudLevel.textContent = `${currentLevelIdx + 1} / ${LEVELS.length}`;
+  hudShots.textContent = String(shots);
+  hudScore.textContent = String(score);
+}
+
+function spawnParticles(x, y, color, count = 10) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 60 + Math.random() * 200;
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 0.4 + Math.random() * 0.35,
+      maxLife: 0.75,
+      radius: 2 + Math.random() * 3,
+      color,
+    });
+  }
+}
+
+world.onCollision = ({ x, y, speed, kind }) => {
+  audio.playBounce(speed, kind);
+  const color = kind === 'bumper' ? '#fbbf24' : '#f59e0b';
+  spawnParticles(x, y, color, kind === 'bumper' ? 14 : 7);
+
+  if (speed > 380) {
+    shakeTime = 0.12;
+    shakeIntensity = Math.min(8, speed / 110);
+  }
+};
+
+world.onGoalReached = (ball) => {
+  if (levelWon) return;
+  levelWon = true;
+  audio.playGoal();
+  spawnParticles(world.goal.x, world.goal.y, '#34d399', 28);
+
+  const bonus = Math.max(100, 500 - (shots - 1) * 75);
+  score += bonus;
+  updateHud();
+
+  const isLast = currentLevelIdx >= LEVELS.length - 1;
+  setTimeout(() => {
+    showOverlay(
+      isLast ? 'ALL LEVELS CLEARED' : 'LEVEL COMPLETE',
+      isLast ? 'MASTER OF THE METRONOME' : LEVELS[currentLevelIdx].name.toUpperCase(),
+      isLast
+        ? `Final Score: ${score}. You conquered every pendulum and ricochet!`
+        : `Cleared in ${shots} shot${shots === 1 ? '' : 's'} (+${bonus} pts).`,
+      isLast ? 'PLAY AGAIN' : 'NEXT LEVEL',
+      !isLast
+    );
+  }, 450);
+};
+
+function showOverlay(badge, title, desc, primaryText, showSecondary = false) {
+  overlayBadge.textContent = badge;
+  overlayTitle.textContent = title;
+  overlayDesc.textContent = desc;
+  btnPrimary.textContent = primaryText;
+  btnSecondary.classList.toggle('hidden', !showSecondary);
+  overlay.classList.remove('hidden');
+}
+
+btnPrimary.addEventListener('click', () => {
+  audio.init();
+  overlay.classList.add('hidden');
+  if (!gameStarted) {
+    gameStarted = true;
+    loadLevel(0);
+    return;
+  }
+  if (levelWon) {
+    const nextIdx = currentLevelIdx + 1;
+    if (nextIdx >= LEVELS.length) {
+      score = 0;
+      loadLevel(0);
+    } else {
+      loadLevel(nextIdx);
+    }
+  }
+});
+
+btnSecondary.addEventListener('click', () => {
+  audio.init();
+  overlay.classList.add('hidden');
+  loadLevel(currentLevelIdx);
+});
+
+btnRestart.addEventListener('click', () => {
+  audio.init();
+  loadLevel(currentLevelIdx);
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'r' || e.key === 'R') {
+    if (gameStarted && overlay.classList.contains('hidden')) {
+      loadLevel(currentLevelIdx);
+    }
+  }
+});
+
+// Audio controls UI
+btnAudioToggle.addEventListener('click', () => {
+  audio.init();
+  audioPanel.classList.toggle('hidden');
+});
+
+btnCloseAudio.addEventListener('click', () => {
+  audioPanel.classList.add('hidden');
+});
+
+toggleMusic.addEventListener('change', (e) => {
+  audio.init();
+  audio.setMusicEnabled(e.target.checked);
+});
+
+toggleSfx.addEventListener('change', (e) => {
+  audio.init();
+  audio.setSfxEnabled(e.target.checked);
+});
+
+sliderMaster.addEventListener('input', (e) => {
+  audio.init();
+  audio.setMasterVolume(parseFloat(e.target.value));
+});
+
+sliderMusic.addEventListener('input', (e) => {
+  audio.init();
+  audio.setMusicVolume(parseFloat(e.target.value));
+});
+
+// Pointer input for drag-to-aim
+canvas.addEventListener('pointerdown', (e) => {
+  if (!gameStarted || levelWon || !overlay.classList.contains('hidden')) return;
+  audio.init();
+  const pt = toLogical(e.clientX, e.clientY);
+  const spawn = LEVELS[currentLevelIdx].spawn;
+  const dist = Math.hypot(pt.x - spawn.x, pt.y - spawn.y);
+  if (dist < 110) {
+    isAiming = true;
+    aimEnd = pt;
+    canvas.setPointerCapture(e.pointerId);
+  }
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!isAiming) return;
+  aimEnd = toLogical(e.clientX, e.clientY);
+});
+
+canvas.addEventListener('pointerup', (e) => {
+  if (!isAiming) return;
+  isAiming = false;
+  if (canvas.hasPointerCapture(e.pointerId)) {
+    canvas.releasePointerCapture(e.pointerId);
+  }
+
+  const spawn = LEVELS[currentLevelIdx].spawn;
+  const dx = spawn.x - aimEnd.x;
+  const dy = spawn.y - aimEnd.y;
+  const pull = Math.min(200, Math.hypot(dx, dy));
+  if (pull < 18) return;
+
+  const angle = Math.atan2(dy, dx);
+  const speed = pull * 5.6;
+
+  world.addBall({
+    x: spawn.x,
+    y: spawn.y,
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    radius: 14,
+  });
+
+  shots++;
+  updateHud();
+  audio.playLaunch();
+});
+
+// Render helpers
+function drawGrid() {
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+  ctx.lineWidth = 1;
+  const step = 48;
+  ctx.beginPath();
+  for (let x = 0; x <= LOGICAL_W; x += step) {
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, LOGICAL_H);
+  }
+  for (let y = 0; y <= LOGICAL_H; y += step) {
+    ctx.moveTo(0, y);
+    ctx.lineTo(LOGICAL_W, y);
+  }
+  ctx.stroke();
+}
+
+function drawSpawnAndAim() {
+  const spawn = LEVELS[currentLevelIdx].spawn;
+
+  // Launch zone ring
+  ctx.save();
+  ctx.strokeStyle = 'rgba(245, 158, 11, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.arc(spawn.x, spawn.y, 26, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  if (isAiming) {
+    const dx = spawn.x - aimEnd.x;
+    const dy = spawn.y - aimEnd.y;
+    const pull = Math.min(200, Math.hypot(dx, dy));
+    const angle = Math.atan2(dy, dx);
+    const vx = Math.cos(angle) * pull * 5.6;
+    const vy = Math.sin(angle) * pull * 5.6;
+
+    // Trajectory preview dots
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.75)';
+    for (let i = 1; i <= 14; i++) {
+      const t = i * 0.045;
+      const px = spawn.x + vx * t;
+      const py = spawn.y + vy * t + 0.5 * world.gravity * t * t;
+      const r = Math.max(1.5, 4 - i * 0.2);
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+function render(dt) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.save();
+
+  let sx = 0;
+  let sy = 0;
+  if (shakeTime > 0) {
+    shakeTime -= dt;
+    sx = (Math.random() - 0.5) * shakeIntensity;
+    sy = (Math.random() - 0.5) * shakeIntensity;
+  }
+
+  ctx.translate(viewOffsetX + sx, viewOffsetY + sy);
+  ctx.scale(viewScale, viewScale);
+
+  // Logical bounds background
+  ctx.fillStyle = '#0e1017';
+  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+  drawGrid();
+
+  // Goal
+  if (world.goal) {
+    const g = world.goal;
+    const pulseR = g.radius + Math.sin(g.pulse) * 4;
+    const grad = ctx.createRadialGradient(g.x, g.y, 4, g.x, g.y, pulseR + 12);
+    grad.addColorStop(0, 'rgba(52, 211, 153, 0.95)');
+    grad.addColorStop(0.6, 'rgba(16, 185, 129, 0.35)');
+    grad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(g.x, g.y, pulseR + 12, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#34d399';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(g.x, g.y, g.radius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Segments
+  for (const seg of world.segments) {
+    ctx.lineCap = 'round';
+    ctx.lineWidth = seg.thickness;
+    ctx.strokeStyle = seg.oscillate ? '#fbbf24' : '#4b5563';
+    ctx.beginPath();
+    ctx.moveTo(seg.x1, seg.y1);
+    ctx.lineTo(seg.x2, seg.y2);
+    ctx.stroke();
+
+    if (seg.oscillate && seg.oscillate.type === 'pendulum') {
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.arc(seg.oscillate.pivotX, seg.oscillate.pivotY, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Bumpers
+  for (const b of world.bumpers) {
+    const r = b.radius + b.pulse * 6;
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.18)';
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, r + 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fef3c7';
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, r * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  drawSpawnAndAim();
+
+  // Balls & trails
+  for (const ball of world.balls) {
+    for (const t of ball.trail) {
+      ctx.fillStyle = `rgba(245, 158, 11, ${t.alpha * 0.35})`;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, ball.radius * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (!ball.active) continue;
+
+    ctx.shadowColor = '#f59e0b';
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  // Particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0) {
+      particles.splice(i, 1);
+      continue;
+    }
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.restore();
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = (now - lastTime) / 1000;
+  lastTime = now;
+
+  if (gameStarted) {
+    world.step(dt);
+  }
+  render(dt);
+  requestAnimationFrame(loop);
+}
+
+loadLevel(0);
+requestAnimationFrame(loop);

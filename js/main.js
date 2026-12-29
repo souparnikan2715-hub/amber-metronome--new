@@ -70,7 +70,7 @@ let levelFailed = false;
 
 // Progression & Tutorial state
 const SAVE_KEY = 'amber_metronome_save';
-let save = { unlockedLevel: 0, stars: {} };
+let save = { unlockedLevel: 0, stars: {}, achievements: [] };
 try {
   const raw = localStorage.getItem(SAVE_KEY);
   if (raw) save = { ...save, ...JSON.parse(raw) };
@@ -112,6 +112,8 @@ let lastSlideTick = 0;
 const keysDown = new Set();
 let particles = [];
 let shockwaves = [];
+let floatingTexts = [];
+let rhythmCombo = 0;
 let shakeTime = 0;
 let shakeIntensity = 0;
 
@@ -154,6 +156,8 @@ function loadLevel(idx) {
   shots = 0;
   particles = [];
   shockwaves = [];
+  floatingTexts = [];
+  rhythmCombo = 0;
   world.clear();
 
   const lvl = LEVELS[idx];
@@ -233,10 +237,15 @@ world.onPlatformTick = () => {
 world.onRhythmSync = (pairs) => {
   if (gameStarted && overlay.classList.contains('hidden')) {
     audio.playResonance();
+    rhythmCombo++;
+    const comboPts = 50 * rhythmCombo;
+    score += comboPts;
+    updateHud();
     for (const [a, b] of pairs) {
       const mx = (a.x1 + a.x2 + b.x1 + b.x2) * 0.25;
       const my = (a.y1 + a.y2 + b.y1 + b.y2) * 0.25;
       shockwaves.push({ x: mx, y: my, r: 10, maxR: 75, alpha: 0.85, color: '#fbbf24' });
+      floatingTexts.push({ x: mx, y: my - 12, text: `SYNC x${rhythmCombo} +${comboPts}`, color: '#fbbf24', life: 1.0 });
     }
   }
 };
@@ -297,10 +306,24 @@ world.onGoalReached = (ball) => {
   tutorialBanner.classList.add('hidden');
 
   const accuracy = Math.min(100, Math.round(100 / Math.max(1, shots)));
+  if (!save.achievements) save.achievements = [];
+  const newAch = [];
+  const unlockAch = (name) => {
+    if (!save.achievements.includes(name)) {
+      save.achievements.push(name);
+      newAch.push(name);
+    }
+  };
+  if (accuracy === 100) unlockAch('Sharpshooter');
+  if (rhythmCombo >= 3) unlockAch('Rhythm Master');
+  if (dryLevers > 0) unlockAch('Dry Hands');
+  persistSave();
+
   const isLast = currentLevelIdx >= LEVELS.length - 1;
   setTimeout(() => {
     resultStars.textContent = '★'.repeat(starsEarned) + '☆'.repeat(3 - starsEarned);
-    resultReward.textContent = `${rewardMsg} • ${accuracy}% Accuracy`;
+    const achText = newAch.length ? ` • 🏆 ${newAch.join(', ')}` : '';
+    resultReward.textContent = `${rewardMsg} • ${accuracy}% Accuracy${achText}`;
     resultReward.classList.remove('hidden');
     showOverlay(
       isLast ? 'ALL LEVELS CLEARED' : 'LEVEL COMPLETE',
@@ -633,6 +656,23 @@ function drawSpawnAndAim() {
   }
   ctx.globalAlpha = 1;
 
+  // Floating animated score & combo popups
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 28 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) {
+      floatingTexts.splice(i, 1);
+      continue;
+    }
+    ctx.globalAlpha = Math.max(0, ft.life);
+    ctx.fillStyle = ft.color;
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(ft.text, ft.x, ft.y);
+  }
+  ctx.globalAlpha = 1;
+
   ctx.restore();
 
   if (isAiming) {
@@ -760,7 +800,24 @@ function render(dt) {
     ctx.beginPath();
     ctx.arc(l.x + (l.active ? 14 : -14), l.y - 20, 5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.restore();
+    // Floating animated score & combo popups
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 28 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) {
+      floatingTexts.splice(i, 1);
+      continue;
+    }
+    ctx.globalAlpha = Math.max(0, ft.life);
+    ctx.fillStyle = ft.color;
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(ft.text, ft.x, ft.y);
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.restore();
   }
 
   // Resin Emitters, Warning Indicators & Falling Droplets
@@ -832,7 +889,24 @@ function render(dt) {
       ctx.moveTo(0, -node.r * 0.65);
       ctx.lineTo(0, node.r * 0.65);
       ctx.stroke();
-      ctx.restore();
+      // Floating animated score & combo popups
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 28 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) {
+      floatingTexts.splice(i, 1);
+      continue;
+    }
+    ctx.globalAlpha = Math.max(0, ft.life);
+    ctx.fillStyle = ft.color;
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(ft.text, ft.x, ft.y);
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.restore();
     });
 
     // Movable Amber Weight
@@ -884,6 +958,23 @@ function render(dt) {
     ctx.beginPath();
     ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
     ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // Floating animated score & combo popups
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 28 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) {
+      floatingTexts.splice(i, 1);
+      continue;
+    }
+    ctx.globalAlpha = Math.max(0, ft.life);
+    ctx.fillStyle = ft.color;
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(ft.text, ft.x, ft.y);
   }
   ctx.globalAlpha = 1;
 
@@ -944,6 +1035,23 @@ function render(dt) {
     ctx.beginPath();
     ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
     ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // Floating animated score & combo popups
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 28 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) {
+      floatingTexts.splice(i, 1);
+      continue;
+    }
+    ctx.globalAlpha = Math.max(0, ft.life);
+    ctx.fillStyle = ft.color;
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(ft.text, ft.x, ft.y);
   }
   ctx.globalAlpha = 1;
 

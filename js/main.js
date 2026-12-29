@@ -11,6 +11,8 @@ const ctx = canvas.getContext('2d');
 
 const hudLevel = document.getElementById('hud-level');
 const hudShots = document.getElementById('hud-shots');
+const hudTimer = document.getElementById('hud-timer');
+const hudTimerPill = document.getElementById('hud-timer-pill');
 const hudScore = document.getElementById('hud-score');
 
 const overlay = document.getElementById('overlay');
@@ -56,8 +58,11 @@ const menuSliderMusic = document.getElementById('menu-slider-music');
 let currentLevelIdx = 0;
 let shots = 0;
 let score = 0;
+let timeRemaining = 45;
+let lastWarningSec = -1;
 let gameStarted = false;
 let levelWon = false;
+let levelFailed = false;
 
 // Progression & Tutorial state
 const SAVE_KEY = 'amber_metronome_save';
@@ -141,12 +146,15 @@ function toLogical(clientX, clientY) {
 function loadLevel(idx) {
   currentLevelIdx = idx;
   levelWon = false;
+  levelFailed = false;
   shots = 0;
   particles = [];
   shockwaves = [];
   world.clear();
 
   const lvl = LEVELS[idx];
+  timeRemaining = lvl.timeLimit || 45;
+  lastWarningSec = -1;
   for (const s of lvl.segments) {
     world.addSegment(s);
   }
@@ -168,6 +176,9 @@ function updateHud() {
   hudLevel.textContent = `${currentLevelIdx + 1} / ${LEVELS.length}`;
   hudShots.textContent = String(shots);
   hudScore.textContent = String(score);
+  const secs = Math.max(0, Math.ceil(timeRemaining));
+  hudTimer.textContent = `${secs}s`;
+  hudTimerPill.classList.toggle('warning', secs <= 10 && secs > 0 && gameStarted && !levelWon);
 }
 
 function spawnParticles(x, y, color, count = 10) {
@@ -247,17 +258,18 @@ world.onGoalReached = (ball) => {
   renderLevelGrid();
   tutorialBanner.classList.add('hidden');
 
+  const accuracy = Math.min(100, Math.round(100 / Math.max(1, shots)));
   const isLast = currentLevelIdx >= LEVELS.length - 1;
   setTimeout(() => {
     resultStars.textContent = '★'.repeat(starsEarned) + '☆'.repeat(3 - starsEarned);
-    resultReward.textContent = rewardMsg;
+    resultReward.textContent = `${rewardMsg} • ${accuracy}% Accuracy`;
     resultReward.classList.remove('hidden');
     showOverlay(
       isLast ? 'ALL LEVELS CLEARED' : 'LEVEL COMPLETE',
       isLast ? 'MASTER OF THE METRONOME' : LEVELS[currentLevelIdx].name.toUpperCase(),
       isLast
         ? `Final Score: ${score}. You conquered every pendulum and ricochet!`
-        : `Cleared in ${shots} shot${shots === 1 ? '' : 's'} (+${totalBonus} pts).`,
+        : `Cleared in ${shots} shot${shots === 1 ? '' : 's'} with ${accuracy}% accuracy (+${totalBonus} pts).`,
       isLast ? 'PLAY AGAIN' : 'NEXT LEVEL',
       !isLast
     );
@@ -882,6 +894,30 @@ function loop(now) {
 
   cavern.update(dt);
   handleKeyboardWeightSlide(dt);
+  if (gameStarted && !levelWon && !levelFailed && overlay.classList.contains('hidden')) {
+    timeRemaining -= dt;
+    const secs = Math.max(0, Math.ceil(timeRemaining));
+    if (secs <= 10 && secs > 0 && secs !== lastWarningSec) {
+      lastWarningSec = secs;
+      audio.playWarningBeep();
+    }
+    if (timeRemaining <= 0) {
+      timeRemaining = 0;
+      levelFailed = true;
+      resultStars.textContent = '☆☆☆';
+      resultReward.classList.add('hidden');
+      showOverlay(
+        'TIME EXPIRED',
+        "TIME'S UP!",
+        'The cavern metronome ran out of time. Try tuning the pendulum faster!',
+        'RETRY LEVEL',
+        false
+      );
+      btnPrimary.onclick = () => startLevel(currentLevelIdx);
+    }
+    updateHud();
+  }
+
   if (gameStarted) {
     // Dynamic tempo modulation synchronized across music, pendulums, and platforms
     const tempo = 1.0 + 0.22 * Math.sin(world.time * 0.25);

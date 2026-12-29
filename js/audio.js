@@ -205,6 +205,12 @@ export class AudioEngine {
     this._playTone(659.25, 'sine', now + 0.03, 0.32, 0.12, this.sfxGain, 2800);
   }
 
+  playWarningBeep() {
+    if (!this.sfxEnabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    this._playTone(520, 'square', now, 0.06, 0.08, this.sfxGain, 1100);
+  }
+
   _playTone(freq, type, startTime, duration, volume, dest, cutoff = 1800) {
     const osc = this.ctx.createOscillator();
     const filter = this.ctx.createBiquadFilter();

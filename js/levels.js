@@ -3,6 +3,7 @@
 export const LEVELS = [
   {
     name: 'First Resonance',
+    timeLimit: 45,
     spawn: { x: 140, y: 460 },
     goal: { x: 820, y: 170, radius: 30 },
     segments: [
@@ -60,6 +61,7 @@ export const LEVELS = [
   },
   {
     name: 'Twin Gates',
+    timeLimit: 40,
     spawn: { x: 120, y: 300 },
     goal: { x: 840, y: 300, radius: 28 },
     segments: [
@@ -84,6 +86,7 @@ export const LEVELS = [
   },
   {
     name: 'Grand Finale',
+    timeLimit: 50,
     spawn: { x: 110, y: 500 },
     goal: { x: 850, y: 120, radius: 28 },
     segments: [

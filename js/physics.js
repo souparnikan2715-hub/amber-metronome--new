@@ -88,6 +88,7 @@ export class PhysicsWorld {
       damping: opts.damping ?? 0.002,
       // Movable amber weight ratio along arm2 (0.25 .. 0.95)
       weightRatio: opts.weightRatio ?? 0.65,
+      targetWeightRatio: opts.weightRatio ?? 0.65,
       weightRadius: opts.weightRadius || 20,
       restitution: opts.restitution ?? 0.92,
       // Computed world positions
@@ -148,6 +149,14 @@ export class PhysicsWorld {
 
   _updatePendulums(dt) {
     for (const p of this.pendulums) {
+      // Smoothly interpolate weightRatio toward targetWeightRatio
+      const diff = p.targetWeightRatio - p.weightRatio;
+      if (Math.abs(diff) > 0.0005) {
+        p.weightRatio += diff * Math.min(1, dt * 14);
+      } else {
+        p.weightRatio = p.targetWeightRatio;
+      }
+
       const prevAngle = p.angle;
       const effLen = Math.max(80, p.arm1Len + p.arm2Len * p.weightRatio);
       const angAcc = -(this.gravity / effLen) * Math.sin(p.angle) - p.damping * p.angVel;

@@ -973,6 +973,7 @@ function loop(now) {
     }
 
     const secs = Math.max(0, Math.ceil(timeRemaining));
+    audio.setIntense(secs <= 12 || surgeSecs <= 5);
     if (secs <= 10 && secs > 0 && secs !== lastWarningSec) {
       lastWarningSec = secs;
       audio.playWarningBeep();

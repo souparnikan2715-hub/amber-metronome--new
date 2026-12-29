@@ -61,6 +61,9 @@ export const LEVELS = [
     bumpers: [
       { x: 680, y: 430, radius: 25, restitution: 1.2 },
     ],
+    levers: [
+      { x: 185, y: 410, targetSegmentIndex: 2 },
+    ],
   },
   {
     name: 'Twin Gates',
@@ -80,11 +83,14 @@ export const LEVELS = [
         restitution: 0.85,
         oscillate: { type: 'slide', axisX: 0, axisY: 1, amp: 95, speed: 2.4, phase: Math.PI },
       },
-      { x1: 210, y1: 470, x2: 350, y2: 430, thickness: 10, restitution: 0.86 },
-      { x1: 660, y1: 170, x2: 800, y2: 140, thickness: 10, restitution: 0.86 },
+      { x1: 210, y1: 470, x2: 350, y2: 430, thickness: 6, restitution: 0.86 },
+      { x1: 660, y1: 170, x2: 800, y2: 140, thickness: 6, restitution: 0.86 },
     ],
     bumpers: [
       { x: 490, y: 300, radius: 26, restitution: 1.25 },
+    ],
+    levers: [
+      { x: 250, y: 380, targetSegmentIndex: 2 },
     ],
   },
   {

@@ -15,6 +15,11 @@ export class AudioEngine {
     this._musicTimer = null;
     this._stepIndex = 0;
     this._bpm = 112;
+    this._intense = false;
+  }
+
+  setIntense(enabled) {
+    this._intense = enabled;
   }
 
   init() {
@@ -103,9 +108,9 @@ export class AudioEngine {
       const now = this.ctx.currentTime;
       const idx = this._stepIndex % 8;
 
-      // Soft metronome bass on even steps
-      if (idx % 2 === 0) {
-        this._playTone(bassNotes[idx], 'triangle', now, 0.22, 0.28, this.musicGain, 520);
+      // Soft metronome bass on even steps (or driving every step in intense mode)
+      if (idx % 2 === 0 || this._intense) {
+        this._playTone(bassNotes[idx], 'triangle', now, 0.22, this._intense ? 0.34 : 0.28, this.musicGain, this._intense ? 780 : 520);
       }
 
       // Warm arpeggio pluck

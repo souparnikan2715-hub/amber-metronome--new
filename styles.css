@@ -450,6 +450,66 @@ input[type="checkbox"] {
   gap: 12px;
 }
 
+/* Tutorial Banner */
+.tutorial-banner {
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 560px;
+  width: calc(100% - 32px);
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(17, 19, 27, 0.9);
+  border: 1px solid var(--amber);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 16px rgba(245, 158, 11, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.84rem;
+  color: var(--text-main);
+  z-index: 15;
+  animation: fadeSlide 0.25s ease;
+}
+
+.tutorial-banner.hidden {
+  display: none;
+}
+
+.result-stars {
+  font-size: 1.8rem;
+  letter-spacing: 0.18em;
+  color: var(--amber-bright);
+  text-shadow: 0 0 14px var(--amber-glow);
+}
+
+.result-reward {
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(52, 211, 153, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  color: #34d399;
+  font-size: 0.8rem;
+  font-weight: 700;
+  align-self: center;
+}
+
+.result-reward.hidden {
+  display: none;
+}
+
+.level-tile.locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.level-tile-stars {
+  font-size: 0.72rem;
+  color: var(--amber-bright);
+  letter-spacing: 0.08em;
+}
+
 @media (max-width: 640px) {
   .brand h1 {
     display: none;

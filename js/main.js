@@ -43,6 +43,11 @@ const menuViews = {
 };
 
 const levelGrid = document.getElementById('level-grid');
+const tutorialBanner = document.getElementById('tutorial-banner');
+const tutorialText = document.getElementById('tutorial-text');
+const btnTutorialDismiss = document.getElementById('btn-tutorial-dismiss');
+const resultStars = document.getElementById('result-stars');
+const resultReward = document.getElementById('result-reward');
 const menuToggleMusic = document.getElementById('menu-toggle-music');
 const menuToggleSfx = document.getElementById('menu-toggle-sfx');
 const menuSliderMaster = document.getElementById('menu-slider-master');
@@ -53,6 +58,42 @@ let shots = 0;
 let score = 0;
 let gameStarted = false;
 let levelWon = false;
+
+// Progression & Tutorial state
+const SAVE_KEY = 'amber_metronome_save';
+let save = { unlockedLevel: 0, stars: {} };
+try {
+  const raw = localStorage.getItem(SAVE_KEY);
+  if (raw) save = { ...save, ...JSON.parse(raw) };
+} catch {}
+
+function persistSave() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+  } catch {}
+}
+
+let tutorialStep = 0;
+let tutorialDismissed = false;
+const TUTORIAL_STEPS = [
+  'Step 1/3: Slide the Amber Weight (↑/↓ or Drag) to tune the pendulum tempo.',
+  'Step 2/3: Watch the golden platform glide in sync with the pendulum swing.',
+  'Step 3/3: Drag from the amber ring and release to launch your orb into the green goal!',
+];
+
+function updateTutorialUI() {
+  if (currentLevelIdx !== 0 || tutorialDismissed || !gameStarted || !overlay.classList.contains('hidden')) {
+    tutorialBanner.classList.add('hidden');
+    return;
+  }
+  tutorialText.textContent = TUTORIAL_STEPS[Math.min(tutorialStep, TUTORIAL_STEPS.length - 1)];
+  tutorialBanner.classList.remove('hidden');
+}
+
+btnTutorialDismiss.addEventListener('click', () => {
+  tutorialDismissed = true;
+  tutorialBanner.classList.add('hidden');
+});
 
 let isAiming = false;
 let aimEnd = { x: 0, y: 0 };
@@ -120,6 +161,7 @@ function loadLevel(idx) {
   world.setGoal(lvl.goal);
 
   updateHud();
+  updateTutorialUI();
 }
 
 function updateHud() {
@@ -171,18 +213,34 @@ world.onGoalReached = (ball) => {
   shockwaves.push({ x: world.goal.x, y: world.goal.y, r: world.goal.radius, maxR: 150, alpha: 1, color: '#34d399' });
   shockwaves.push({ x: world.goal.x, y: world.goal.y, r: world.goal.radius * 0.6, maxR: 110, alpha: 0.9, color: '#fbbf24' });
 
-  const bonus = Math.max(100, 500 - (shots - 1) * 75);
-  score += bonus;
+  const starsEarned = shots <= 1 ? 3 : shots <= 3 ? 2 : 1;
+  const baseBonus = Math.max(100, 500 - (shots - 1) * 75);
+  const starReward = starsEarned * 150;
+  const totalBonus = baseBonus + starReward;
+  score += totalBonus;
   updateHud();
+
+  save.stars[currentLevelIdx] = Math.max(save.stars[currentLevelIdx] || 0, starsEarned);
+  let rewardMsg = `+${starReward} Star Reward`;
+  if (currentLevelIdx + 1 < LEVELS.length && save.unlockedLevel < currentLevelIdx + 1) {
+    save.unlockedLevel = currentLevelIdx + 1;
+    rewardMsg = `Level ${currentLevelIdx + 2} Unlocked! • +${starReward} Bonus`;
+  }
+  persistSave();
+  renderLevelGrid();
+  tutorialBanner.classList.add('hidden');
 
   const isLast = currentLevelIdx >= LEVELS.length - 1;
   setTimeout(() => {
+    resultStars.textContent = '★'.repeat(starsEarned) + '☆'.repeat(3 - starsEarned);
+    resultReward.textContent = rewardMsg;
+    resultReward.classList.remove('hidden');
     showOverlay(
       isLast ? 'ALL LEVELS CLEARED' : 'LEVEL COMPLETE',
       isLast ? 'MASTER OF THE METRONOME' : LEVELS[currentLevelIdx].name.toUpperCase(),
       isLast
         ? `Final Score: ${score}. You conquered every pendulum and ricochet!`
-        : `Cleared in ${shots} shot${shots === 1 ? '' : 's'} (+${bonus} pts).`,
+        : `Cleared in ${shots} shot${shots === 1 ? '' : 's'} (+${totalBonus} pts).`,
       isLast ? 'PLAY AGAIN' : 'NEXT LEVEL',
       !isLast
     );
@@ -213,13 +271,26 @@ function startLevel(idx) {
 }
 
 // Build level select grid
-LEVELS.forEach((lvl, idx) => {
-  const tile = document.createElement('button');
-  tile.className = 'level-tile';
-  tile.innerHTML = `<span class="level-tile-num">LEVEL ${idx + 1}</span><span class="level-tile-name">${lvl.name}</span>`;
-  tile.addEventListener('click', () => startLevel(idx));
-  levelGrid.appendChild(tile);
-});
+function renderLevelGrid() {
+  levelGrid.innerHTML = '';
+  LEVELS.forEach((lvl, idx) => {
+    const locked = idx > save.unlockedLevel;
+    const stars = save.stars[idx] || 0;
+    const tile = document.createElement('button');
+    tile.className = `level-tile${locked ? ' locked' : ''}`;
+    tile.disabled = locked;
+    tile.innerHTML = `
+      <span class="level-tile-num">${locked ? '🔒 ' : ''}LEVEL ${idx + 1}</span>
+      <span class="level-tile-name">${lvl.name}</span>
+      <span class="level-tile-stars">${stars ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '☆☆☆'}</span>
+    `;
+    if (!locked) {
+      tile.addEventListener('click', () => startLevel(idx));
+    }
+    levelGrid.appendChild(tile);
+  });
+}
+renderLevelGrid();
 
 document.getElementById('btn-menu-play').addEventListener('click', () => startLevel(0));
 document.getElementById('btn-menu-levels').addEventListener('click', () => showMenuView('levels', 'SELECT STAGE', 'LEVELS'));
@@ -369,6 +440,16 @@ canvas.addEventListener('pointermove', (e) => {
       }
     }
     p.targetWeightRatio = newRatio;
+    if (currentLevelIdx === 0 && tutorialStep === 0) {
+      tutorialStep = 1;
+      updateTutorialUI();
+      setTimeout(() => {
+        if (tutorialStep === 1) {
+          tutorialStep = 2;
+          updateTutorialUI();
+        }
+      }, 2800);
+    }
     return;
   }
 
@@ -733,6 +814,16 @@ function handleKeyboardWeightSlide(dt) {
         audio.init();
         audio.playWeightSlide();
         lastSlideTick = now;
+      }
+      if (currentLevelIdx === 0 && tutorialStep === 0) {
+        tutorialStep = 1;
+        updateTutorialUI();
+        setTimeout(() => {
+          if (tutorialStep === 1) {
+            tutorialStep = 2;
+            updateTutorialUI();
+          }
+        }, 2800);
       }
     }
   }

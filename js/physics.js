@@ -261,8 +261,8 @@ export class PhysicsWorld {
       const effLen = Math.max(80, p.arm1Len + p.arm2Len * p.weightRatio);
       const drag = underwater ? p.damping * 8 + 0.35 : p.damping;
       const angAcc = -(this.gravity / effLen) * Math.sin(p.angle) - drag * p.angVel;
-      p.angVel += angAcc * dt;
-      p.angle += p.angVel * dt;
+      p.angVel = Math.max(-4.5, Math.min(4.5, p.angVel + angAcc * dt));
+      p.angle = Math.max(-1.35, Math.min(1.35, p.angle + p.angVel * dt));
       this._syncPendulumCoords(p);
 
       // Emit mechanical tick when crossing vertical center

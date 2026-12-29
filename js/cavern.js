@@ -23,10 +23,40 @@ export class AmberCavern {
       sway: 0.5 + Math.random() * 1.4,
       phase: Math.random() * Math.PI * 2,
     }));
+
+    // Rising water state
+    this.waterLevel = height - 28;
+    this.minWaterLevel = height - 135;
+    this.waterRiseSpeed = 3.2; // px/s
+    this.splashes = [];
   }
 
-  update(dt) {
+  resetWater() {
+    this.waterLevel = this.height - 28;
+    this.splashes = [];
+  }
+
+  spawnSplash(x, y) {
+    for (let i = 0; i < 16; i++) {
+      const angle = -Math.PI * (0.15 + Math.random() * 0.7);
+      const speed = 70 + Math.random() * 160;
+      this.splashes.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        r: 2 + Math.random() * 2.5,
+        life: 0.55 + Math.random() * 0.3,
+        maxLife: 0.85,
+      });
+    }
+  }
+
+  update(dt, rising = false) {
     this.time += dt;
+    if (rising && this.waterLevel > this.minWaterLevel) {
+      this.waterLevel = Math.max(this.minWaterLevel, this.waterLevel - this.waterRiseSpeed * dt);
+    }
     for (const e of this.embers) {
       e.y -= e.vy * dt;
       e.x += Math.sin(this.time * e.sway + e.phase) * 10 * dt;
@@ -34,6 +64,14 @@ export class AmberCavern {
         e.y = this.height + 10;
         e.x = Math.random() * this.width;
       }
+    }
+    for (let i = this.splashes.length - 1; i >= 0; i--) {
+      const s = this.splashes[i];
+      s.vy += 420 * dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.life -= dt;
+      if (s.life <= 0) this.splashes.splice(i, 1);
     }
   }
 
@@ -82,6 +120,49 @@ export class AmberCavern {
       ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    this._drawWater(ctx);
+  }
+
+  _drawWater(ctx) {
+    const wl = this.waterLevel;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, this.height);
+    for (let x = 0; x <= this.width; x += 24) {
+      const wave = Math.sin(x * 0.02 + this.time * 2.4) * 4 + Math.cos(x * 0.045 - this.time * 1.6) * 2.5;
+      ctx.lineTo(x, wl + wave);
+    }
+    ctx.lineTo(this.width, this.height);
+    ctx.closePath();
+
+    const waterGrad = ctx.createLinearGradient(0, wl, 0, this.height);
+    waterGrad.addColorStop(0, 'rgba(20, 83, 95, 0.52)');
+    waterGrad.addColorStop(0.5, 'rgba(15, 52, 67, 0.72)');
+    waterGrad.addColorStop(1, 'rgba(9, 24, 34, 0.88)');
+    ctx.fillStyle = waterGrad;
+    ctx.fill();
+
+    // Shimmering amber crystal reflections on water surface
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let x = 0; x <= this.width; x += 24) {
+      const wave = Math.sin(x * 0.02 + this.time * 2.4) * 4 + Math.cos(x * 0.045 - this.time * 1.6) * 2.5;
+      if (x === 0) ctx.moveTo(x, wl + wave);
+      else ctx.lineTo(x, wl + wave);
+    }
+    ctx.stroke();
+
+    // Water splash droplets
+    for (const s of this.splashes) {
+      ctx.globalAlpha = Math.max(0, s.life / s.maxLife);
+      ctx.fillStyle = '#67e8f9';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   _drawCrystal(ctx, c) {

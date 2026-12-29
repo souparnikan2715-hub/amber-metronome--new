@@ -43,6 +43,7 @@ export class AudioEngine {
 
     if (this.musicEnabled) {
       this.startMusic();
+      this.startWaterAmbience();
     }
   }
 
@@ -203,6 +204,41 @@ export class AudioEngine {
     // Harmonic fifth chord chime for synchronized platforms
     this._playTone(440, 'sine', now, 0.32, 0.14, this.sfxGain, 2400);
     this._playTone(659.25, 'sine', now + 0.03, 0.32, 0.12, this.sfxGain, 2800);
+  }
+
+  startWaterAmbience() {
+    if (!this.ctx || this._waterSource) return;
+    const bufferSize = this.ctx.sampleRate * 2;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * 0.25;
+    }
+
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 420;
+    filter.Q.value = 1.4;
+
+    const gain = this.ctx.createGain();
+    gain.gain.value = 0.08;
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.musicGain);
+    src.start();
+    this._waterSource = src;
+  }
+
+  playWaterSplash() {
+    if (!this.sfxEnabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    this._playTone(280, 'sine', now, 0.14, 0.16, this.sfxGain, 950);
+    this._playTone(170, 'triangle', now + 0.03, 0.18, 0.12, this.sfxGain, 650);
   }
 
   playWarningBeep() {

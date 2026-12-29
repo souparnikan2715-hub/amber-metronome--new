@@ -155,6 +155,7 @@ function loadLevel(idx) {
   const lvl = LEVELS[idx];
   timeRemaining = lvl.timeLimit || 45;
   lastWarningSec = -1;
+  cavern.resetWater();
   for (const s of lvl.segments) {
     world.addSegment(s);
   }
@@ -249,10 +250,11 @@ world.onGoalReached = (ball) => {
   updateHud();
 
   save.stars[currentLevelIdx] = Math.max(save.stars[currentLevelIdx] || 0, starsEarned);
-  let rewardMsg = `+${starReward} Star Reward`;
+  const totalStars = Object.values(save.stars).reduce((a, b) => a + b, 0);
+  let rewardMsg = `+${starReward} Star Reward • ${totalStars}★ Total`;
   if (currentLevelIdx + 1 < LEVELS.length && save.unlockedLevel < currentLevelIdx + 1) {
     save.unlockedLevel = currentLevelIdx + 1;
-    rewardMsg = `Level ${currentLevelIdx + 2} Unlocked! • +${starReward} Bonus`;
+    rewardMsg = `Level ${currentLevelIdx + 2} Unlocked! • +${starReward} Bonus • ${totalStars}★ Total`;
   }
   persistSave();
   renderLevelGrid();

@@ -1,6 +1,7 @@
 import { PhysicsWorld } from './physics.js';
 import { AudioEngine } from './audio.js';
 import { LEVELS } from './levels.js';
+import { AmberCavern } from './cavern.js';
 
 const LOGICAL_W = 960;
 const LOGICAL_H = 600;
@@ -30,6 +31,22 @@ const sliderMusic = document.getElementById('slider-music');
 
 const world = new PhysicsWorld(LOGICAL_W, LOGICAL_H);
 const audio = new AudioEngine();
+const cavern = new AmberCavern(LOGICAL_W, LOGICAL_H);
+
+const menuViews = {
+  main: document.getElementById('menu-main'),
+  levels: document.getElementById('menu-levels'),
+  instructions: document.getElementById('menu-instructions'),
+  settings: document.getElementById('menu-settings'),
+  credits: document.getElementById('menu-credits'),
+  result: document.getElementById('menu-result'),
+};
+
+const levelGrid = document.getElementById('level-grid');
+const menuToggleMusic = document.getElementById('menu-toggle-music');
+const menuToggleSfx = document.getElementById('menu-toggle-sfx');
+const menuSliderMaster = document.getElementById('menu-slider-master');
+const menuSliderMusic = document.getElementById('menu-slider-music');
 
 let currentLevelIdx = 0;
 let shots = 0;
@@ -152,14 +169,47 @@ world.onGoalReached = (ball) => {
   }, 450);
 };
 
-function showOverlay(badge, title, desc, primaryText, showSecondary = false) {
+function showMenuView(viewName, badge = 'AMBER CAVERN', title = 'AMBER METRONOME') {
   overlayBadge.textContent = badge;
   overlayTitle.textContent = title;
+  Object.entries(menuViews).forEach(([key, el]) => {
+    if (el) el.classList.toggle('hidden', key !== viewName);
+  });
+  overlay.classList.remove('hidden');
+}
+
+function showOverlay(badge, title, desc, primaryText, showSecondary = false) {
   overlayDesc.textContent = desc;
   btnPrimary.textContent = primaryText;
   btnSecondary.classList.toggle('hidden', !showSecondary);
-  overlay.classList.remove('hidden');
+  showMenuView('result', badge, title);
 }
+
+function startLevel(idx) {
+  audio.init();
+  gameStarted = true;
+  overlay.classList.add('hidden');
+  loadLevel(idx);
+}
+
+// Build level select grid
+LEVELS.forEach((lvl, idx) => {
+  const tile = document.createElement('button');
+  tile.className = 'level-tile';
+  tile.innerHTML = `<span class="level-tile-num">LEVEL ${idx + 1}</span><span class="level-tile-name">${lvl.name}</span>`;
+  tile.addEventListener('click', () => startLevel(idx));
+  levelGrid.appendChild(tile);
+});
+
+document.getElementById('btn-menu-play').addEventListener('click', () => startLevel(0));
+document.getElementById('btn-menu-levels').addEventListener('click', () => showMenuView('levels', 'SELECT STAGE', 'LEVELS'));
+document.getElementById('btn-menu-instructions').addEventListener('click', () => showMenuView('instructions', 'HOW TO PLAY', 'INSTRUCTIONS'));
+document.getElementById('btn-menu-settings').addEventListener('click', () => showMenuView('settings', 'AUDIO & OPTIONS', 'SETTINGS'));
+document.getElementById('btn-menu-credits').addEventListener('click', () => showMenuView('credits', 'ABOUT', 'CREDITS'));
+
+document.querySelectorAll('[data-back]').forEach((btn) => {
+  btn.addEventListener('click', () => showMenuView('main'));
+});
 
 btnPrimary.addEventListener('click', () => {
   audio.init();
@@ -209,24 +259,47 @@ btnCloseAudio.addEventListener('click', () => {
   audioPanel.classList.add('hidden');
 });
 
-toggleMusic.addEventListener('change', (e) => {
-  audio.init();
-  audio.setMusicEnabled(e.target.checked);
+function syncAudioUI() {
+  toggleMusic.checked = audio.musicEnabled;
+  menuToggleMusic.checked = audio.musicEnabled;
+  toggleSfx.checked = audio.sfxEnabled;
+  menuToggleSfx.checked = audio.sfxEnabled;
+  sliderMaster.value = String(audio.masterVolume);
+  menuSliderMaster.value = String(audio.masterVolume);
+  sliderMusic.value = String(audio.musicVolume);
+  menuSliderMusic.value = String(audio.musicVolume);
+}
+
+[toggleMusic, menuToggleMusic].forEach((el) => {
+  el.addEventListener('change', (e) => {
+    audio.init();
+    audio.setMusicEnabled(e.target.checked);
+    syncAudioUI();
+  });
 });
 
-toggleSfx.addEventListener('change', (e) => {
-  audio.init();
-  audio.setSfxEnabled(e.target.checked);
+[toggleSfx, menuToggleSfx].forEach((el) => {
+  el.addEventListener('change', (e) => {
+    audio.init();
+    audio.setSfxEnabled(e.target.checked);
+    syncAudioUI();
+  });
 });
 
-sliderMaster.addEventListener('input', (e) => {
-  audio.init();
-  audio.setMasterVolume(parseFloat(e.target.value));
+[sliderMaster, menuSliderMaster].forEach((el) => {
+  el.addEventListener('input', (e) => {
+    audio.init();
+    audio.setMasterVolume(parseFloat(e.target.value));
+    syncAudioUI();
+  });
 });
 
-sliderMusic.addEventListener('input', (e) => {
-  audio.init();
-  audio.setMusicVolume(parseFloat(e.target.value));
+[sliderMusic, menuSliderMusic].forEach((el) => {
+  el.addEventListener('input', (e) => {
+    audio.init();
+    audio.setMusicVolume(parseFloat(e.target.value));
+    syncAudioUI();
+  });
 });
 
 // Pointer input for drag-to-aim
@@ -344,9 +417,8 @@ function render(dt) {
   ctx.translate(viewOffsetX + sx, viewOffsetY + sy);
   ctx.scale(viewScale, viewScale);
 
-  // Logical bounds background
-  ctx.fillStyle = '#0e1017';
-  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+  // Glowing amber cavern background
+  cavern.draw(ctx);
   drawGrid();
 
   // Goal
@@ -453,6 +525,7 @@ function loop(now) {
   const dt = (now - lastTime) / 1000;
   lastTime = now;
 
+  cavern.update(dt);
   if (gameStarted) {
     world.step(dt);
   }

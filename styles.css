@@ -324,6 +324,132 @@ input[type="checkbox"] {
   color: #6b7280 !important;
 }
 
+/* Animated Menu Views */
+.menu-card {
+  animation: menuFloatIn 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes menuFloatIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.menu-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: fadeSlide 0.25s ease;
+}
+
+.menu-view.hidden {
+  display: none;
+}
+
+@keyframes fadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.menu-subtitle {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.menu-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.menu-btn {
+  width: 100%;
+  padding: 11px 16px;
+}
+
+.menu-back-btn {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+}
+
+.level-tile {
+  padding: 10px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(245, 158, 11, 0.08);
+  color: var(--text-main);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.level-tile:hover {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: var(--amber);
+  transform: translateY(-2px);
+}
+
+.level-tile-num {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--amber-bright);
+  letter-spacing: 0.08em;
+}
+
+.level-tile-name {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.info-box {
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.info-box strong {
+  color: var(--amber-bright);
+}
+
+.info-box kbd {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(245, 158, 11, 0.16);
+  color: var(--amber-bright);
+  font-family: monospace;
+  font-size: 0.8rem;
+}
+
+.settings-box {
+  gap: 12px;
+}
+
 @media (max-width: 640px) {
   .brand h1 {
     display: none;

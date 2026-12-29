@@ -104,6 +104,13 @@ export class AudioEngine {
         this._playClick(now, 0.06, this.musicGain);
       }
 
+      // Atmospheric cavern pad swell on beat 0
+      if (idx === 0) {
+        this._playTone(146.83, 'sine', now, 2.0, 0.09, this.musicGain, 420); // D3
+        this._playTone(220.0, 'sine', now, 2.0, 0.07, this.musicGain, 520);  // A3
+        this._playTone(261.63, 'sine', now, 2.0, 0.05, this.musicGain, 620); // C4
+      }
+
       this._stepIndex++;
     };
 

@@ -66,20 +66,86 @@
         </div>
       </aside>
 
-      <!-- Start / Level Complete Overlay -->
+      <!-- Animated Main Menu & Modal Overlay -->
       <div id="overlay" class="overlay">
-        <div class="overlay-card">
-          <div class="overlay-badge" id="overlay-badge">PHYSICS ARCADE</div>
+        <div class="overlay-card menu-card">
+          <div class="overlay-badge" id="overlay-badge">AMBER CAVERN</div>
           <h2 id="overlay-title">AMBER METRONOME</h2>
-          <p id="overlay-desc">
-            Drag from the launch zone to aim and release to fire an amber orb.
-            Ricochet off deflectors, ride oscillating pendulums, and hit the resonant goal.
-          </p>
-          <div class="overlay-actions">
-            <button id="btn-primary" class="primary-btn">START GAME</button>
-            <button id="btn-secondary" class="secondary-btn hidden">REPLAY LEVEL</button>
+
+          <!-- Main Menu View -->
+          <div id="menu-main" class="menu-view">
+            <p class="menu-subtitle">
+              Resonate through the glowing crystal cavern.
+            </p>
+            <nav class="menu-nav" aria-label="Main Menu">
+              <button id="btn-menu-play" class="primary-btn menu-btn">PLAY</button>
+              <button id="btn-menu-levels" class="secondary-btn menu-btn">LEVELS</button>
+              <button id="btn-menu-instructions" class="secondary-btn menu-btn">INSTRUCTIONS</button>
+              <button id="btn-menu-settings" class="secondary-btn menu-btn">SETTINGS</button>
+              <button id="btn-menu-credits" class="secondary-btn menu-btn">CREDITS</button>
+            </nav>
           </div>
-          <p class="overlay-hint">Controls: Drag &amp; Release to Launch • R to Restart</p>
+
+          <!-- Levels View -->
+          <div id="menu-levels" class="menu-view hidden">
+            <div id="level-grid" class="level-grid"></div>
+            <button class="secondary-btn menu-back-btn" data-back>BACK TO MENU</button>
+          </div>
+
+          <!-- Instructions View -->
+          <div id="menu-instructions" class="menu-view hidden">
+            <div class="info-box">
+              <p><strong>Aim &amp; Launch:</strong> Drag from the glowing amber ring and release to fire an orb.</p>
+              <p><strong>Metronomes:</strong> Time your shots around swinging pendulums and sliding gates.</p>
+              <p><strong>Bumpers:</strong> Amber crystals bounce orbs with extra energy.</p>
+              <p><strong>Shortcut:</strong> Press <kbd>R</kbd> anytime to restart the current level.</p>
+            </div>
+            <button class="secondary-btn menu-back-btn" data-back>BACK TO MENU</button>
+          </div>
+
+          <!-- Settings View -->
+          <div id="menu-settings" class="menu-view hidden">
+            <div class="info-box settings-box">
+              <div class="control-row">
+                <label for="menu-toggle-music">Background Music</label>
+                <input type="checkbox" id="menu-toggle-music" checked />
+              </div>
+              <div class="control-row">
+                <label for="menu-toggle-sfx">Sound Effects</label>
+                <input type="checkbox" id="menu-toggle-sfx" checked />
+              </div>
+              <div class="control-row slider-row">
+                <label for="menu-slider-master">Master Volume</label>
+                <input type="range" id="menu-slider-master" min="0" max="1" step="0.01" value="0.7" />
+              </div>
+              <div class="control-row slider-row">
+                <label for="menu-slider-music">Music Volume</label>
+                <input type="range" id="menu-slider-music" min="0" max="1" step="0.01" value="0.45" />
+              </div>
+            </div>
+            <button class="secondary-btn menu-back-btn" data-back>BACK TO MENU</button>
+          </div>
+
+          <!-- Credits View -->
+          <div id="menu-credits" class="menu-view hidden">
+            <div class="info-box">
+              <p><strong>AMBER METRONOME</strong></p>
+              <p>2D Rigid-Body Physics &amp; Canvas2D Engine</p>
+              <p>Procedural Web Audio Cavern Synthesizer</p>
+              <p>Built with HTML5, CSS3 &amp; Vanilla ES Modules</p>
+            </div>
+            <button class="secondary-btn menu-back-btn" data-back>BACK TO MENU</button>
+          </div>
+
+          <!-- Level Complete / Victory View -->
+          <div id="menu-result" class="menu-view hidden">
+            <p id="overlay-desc"></p>
+            <div class="overlay-actions">
+              <button id="btn-primary" class="primary-btn">NEXT LEVEL</button>
+              <button id="btn-secondary" class="secondary-btn">REPLAY</button>
+            </div>
+            <button class="secondary-btn menu-back-btn" data-back>MAIN MENU</button>
+          </div>
         </div>
       </div>
     </main>

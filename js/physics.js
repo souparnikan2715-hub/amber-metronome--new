@@ -14,6 +14,8 @@ export class PhysicsWorld {
     this.bumpers = [];
     this.pendulums = [];
     this.levers = [];
+    this.resinEmitters = [];
+    this.resinDroplets = [];
     this.goal = null;
 
     this.onCollision = null;
@@ -21,6 +23,7 @@ export class PhysicsWorld {
     this.onPendulumTick = null;
     this.onPlatformTick = null;
     this.onRhythmSync = null;
+    this.onResinHarden = null;
     this.resonancePairs = [];
     this._lastSyncTime = -1;
     this.time = 0;
@@ -32,6 +35,8 @@ export class PhysicsWorld {
     this.bumpers = [];
     this.pendulums = [];
     this.levers = [];
+    this.resinEmitters = [];
+    this.resinDroplets = [];
     this.goal = null;
   }
 
@@ -98,6 +103,19 @@ export class PhysicsWorld {
     return lever;
   }
 
+  addResinEmitter(opts) {
+    const emitter = {
+      x: opts.x,
+      y: opts.y ?? 14,
+      interval: opts.interval || 4.5,
+      speed: opts.speed || 120,
+      timer: opts.phase || 1.5,
+      warning: 0,
+    };
+    this.resinEmitters.push(emitter);
+    return emitter;
+  }
+
   addPendulum(opts) {
     const p = {
       // Node 1: top anchor
@@ -160,6 +178,7 @@ export class PhysicsWorld {
       this.time += subDt * this.tempoMultiplier;
       this._updateOscillators(this.time, waterLevel);
       this._updatePendulums(subDt * this.tempoMultiplier, waterLevel);
+      this._updateResin(subDt);
       this._integrateBalls(subDt);
       this._resolveCollisions();
     }
@@ -177,6 +196,48 @@ export class PhysicsWorld {
     }
     if (this.goal) {
       this.goal.pulse = (this.goal.pulse + clampedDt * 2.5) % (Math.PI * 2);
+    }
+  }
+
+  _updateResin(dt) {
+    for (const em of this.resinEmitters) {
+      em.timer -= dt;
+      em.warning = em.timer < 1.0 ? 1.0 - em.timer : 0;
+      if (em.timer <= 0) {
+        em.timer = em.interval;
+        em.warning = 0;
+        this.resinDroplets.push({ x: em.x, y: em.y + 8, vy: em.speed, radius: 9 });
+      }
+    }
+
+    for (let i = this.resinDroplets.length - 1; i >= 0; i--) {
+      const d = this.resinDroplets[i];
+      d.vy += this.gravity * 0.55 * dt;
+      d.y += d.vy * dt;
+
+      let hit = d.y >= this.height - 25;
+      if (!hit) {
+        for (const seg of this.segments) {
+          const minX = Math.min(seg.x1, seg.x2) - d.radius;
+          const maxX = Math.max(seg.x1, seg.x2) + d.radius;
+          if (d.x >= minX && d.x <= maxX) {
+            const t = (d.x - seg.x1) / ((seg.x2 - seg.x1) || 1);
+            const sy = seg.y1 + Math.max(0, Math.min(1, t)) * (seg.y2 - seg.y1);
+            if (Math.abs(d.y - sy) <= d.radius + seg.thickness * 0.5) {
+              hit = true;
+              break;
+            }
+          }
+        }
+      }
+
+      if (hit) {
+        this.resinDroplets.splice(i, 1);
+        if (this.bumpers.length < 18) {
+          this.addBumper({ x: d.x, y: d.y, radius: 13, restitution: 0.78 });
+        }
+        if (this.onResinHarden) this.onResinHarden(d.x, d.y);
+      }
     }
   }
 

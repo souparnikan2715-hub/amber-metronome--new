@@ -93,6 +93,8 @@ export class PhysicsWorld {
       targetWeightRatio: opts.weightRatio ?? 0.65,
       weightRadius: opts.weightRadius || 20,
       restitution: opts.restitution ?? 0.92,
+      nodes: opts.nodes || 2, // 2 or 3 connection nodes
+      tone: opts.tone || 'brass', // 'brass' | 'copper' | 'crystal'
       tickPulse: 0,
       // Computed world positions
       x2: opts.x,

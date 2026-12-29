@@ -169,13 +169,15 @@ export class AudioEngine {
     });
   }
 
-  playMechanicalTick(intensity = 0.7) {
+  playMechanicalTick(intensity = 0.7, tone = 'brass', weightRatio = 0.65) {
     if (!this.sfxEnabled || !this.ctx) return;
     const now = this.ctx.currentTime;
     const vol = Math.max(0.05, Math.min(0.24, intensity * 0.22));
-    // Crisp escapement tick
+    const baseFreq = tone === 'crystal' ? 310 : tone === 'copper' ? 215 : 155;
+    const pitch = baseFreq * (1.25 - weightRatio * 0.45);
+    // Crisp escapement tick with per-pendulum pitch variation
     this._playClick(now, vol, this.sfxGain);
-    this._playTone(185, 'triangle', now, 0.045, vol * 0.65, this.sfxGain, 900);
+    this._playTone(pitch, tone === 'crystal' ? 'sine' : 'triangle', now, 0.055, vol * 0.65, this.sfxGain, 1200);
   }
 
   playWeightSlide() {

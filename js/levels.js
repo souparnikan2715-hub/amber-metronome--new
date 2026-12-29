@@ -34,6 +34,10 @@ export const LEVELS = [
       { x: 640, y: 310, radius: 26, restitution: 1.22 },
       { x: 360, y: 450, radius: 22, restitution: 1.18 },
     ],
+    pendulums: [
+      { x: 310, y: 50, arm1Len: 55, arm2Len: 145, angle: -0.6, weightRatio: 0.35, nodes: 2, tone: 'crystal' },
+      { x: 650, y: 50, arm1Len: 75, arm2Len: 165, angle: 0.7, weightRatio: 0.85, nodes: 3, tone: 'copper' },
+    ],
   },
   {
     name: 'The Metronome',
@@ -102,6 +106,10 @@ export const LEVELS = [
       { x: 280, y: 260, radius: 24, restitution: 1.22 },
       { x: 560, y: 170, radius: 22, restitution: 1.2 },
       { x: 760, y: 270, radius: 25, restitution: 1.25 },
+    ],
+    pendulums: [
+      { x: 260, y: 45, arm1Len: 60, arm2Len: 150, angle: 0.55, weightRatio: 0.4, nodes: 3, tone: 'crystal' },
+      { x: 680, y: 45, arm1Len: 70, arm2Len: 170, angle: -0.65, weightRatio: 0.8, nodes: 2, tone: 'brass' },
     ],
   },
 ];

@@ -187,9 +187,9 @@ function spawnParticles(x, y, color, count = 10) {
   }
 }
 
-world.onPendulumTick = (_p, intensity) => {
+world.onPendulumTick = (p, intensity) => {
   if (gameStarted && overlay.classList.contains('hidden')) {
-    audio.playMechanicalTick(intensity);
+    audio.playMechanicalTick(intensity, p.tone, p.weightRatio);
   }
 };
 
@@ -660,11 +660,19 @@ function render(dt) {
     ctx.lineTo(p.tipX, p.tipY);
     ctx.stroke();
 
-    // Node 1 (Top Anchor) & Node 2 (Mid Joint) + Synchronized Tick Pulse
-    [
+    // Connection Nodes (2 or 3) + Rotating Gear Spokes + Synchronized Tick Pulse
+    const nodeList = [
       { x: p.x1, y: p.y1, r: 8 },
       { x: p.x2, y: p.y2, r: 7 },
-    ].forEach((node) => {
+    ];
+    if (p.nodes >= 3) {
+      nodeList.push({
+        x: (p.x2 + p.tipX) * 0.5,
+        y: (p.y2 + p.tipY) * 0.5,
+        r: 6,
+      });
+    }
+    nodeList.forEach((node, idx) => {
       if (p.tickPulse > 0.02) {
         ctx.strokeStyle = `rgba(251, 191, 36, ${(p.tickPulse * 0.75).toFixed(2)})`;
         ctx.lineWidth = 2;
@@ -672,13 +680,24 @@ function render(dt) {
         ctx.arc(node.x, node.y, node.r + (1 - p.tickPulse) * 20, 0, Math.PI * 2);
         ctx.stroke();
       }
+      ctx.save();
+      ctx.translate(node.x, node.y);
+      ctx.rotate(p.angle * (idx % 2 === 0 ? 3 : -3));
       ctx.fillStyle = p.tickPulse > 0.4 ? '#fef3c7' : '#d97706';
       ctx.beginPath();
-      ctx.arc(node.x, node.y, node.r, 0, Math.PI * 2);
+      ctx.arc(0, 0, node.r, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#fef3c7';
       ctx.lineWidth = 1.5;
       ctx.stroke();
+      // Gear spoke cross
+      ctx.beginPath();
+      ctx.moveTo(-node.r * 0.65, 0);
+      ctx.lineTo(node.r * 0.65, 0);
+      ctx.moveTo(0, -node.r * 0.65);
+      ctx.lineTo(0, node.r * 0.65);
+      ctx.stroke();
+      ctx.restore();
     });
 
     // Movable Amber Weight

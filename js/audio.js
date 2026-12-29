@@ -14,6 +14,7 @@ export class AudioEngine {
 
     this._musicTimer = null;
     this._stepIndex = 0;
+    this._bpm = 112;
   }
 
   init() {
@@ -79,10 +80,20 @@ export class AudioEngine {
     }
   }
 
+  setTempo(bpm) {
+    const clamped = Math.max(70, Math.min(190, bpm));
+    if (Math.abs(clamped - this._bpm) < 1) return;
+    this._bpm = clamped;
+    if (this._musicTimer && this.musicEnabled) {
+      this.stopMusic();
+      this.startMusic();
+    }
+  }
+
   startMusic() {
     if (!this.ctx || this._musicTimer) return;
-    // 112 BPM eighth-note pulse (~267ms per step)
-    const stepMs = 267;
+    // Eighth-note pulse scaled by current BPM
+    const stepMs = Math.round((60000 / this._bpm) / 2);
     const bassNotes = [146.83, 146.83, 174.61, 146.83, 130.81, 130.81, 110.0, 130.81]; // D3, F3, C3, A2
     const arpNotes = [293.66, 349.23, 440.0, 523.25, 440.0, 349.23, 392.0, 329.63]; // D4, F4, A4, C5...
 
@@ -184,6 +195,14 @@ export class AudioEngine {
     if (!this.sfxEnabled || !this.ctx) return;
     const now = this.ctx.currentTime;
     this._playTone(620, 'sine', now, 0.025, 0.06, this.sfxGain, 1500);
+  }
+
+  playResonance() {
+    if (!this.sfxEnabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    // Harmonic fifth chord chime for synchronized platforms
+    this._playTone(440, 'sine', now, 0.32, 0.14, this.sfxGain, 2400);
+    this._playTone(659.25, 'sine', now + 0.03, 0.32, 0.12, this.sfxGain, 2800);
   }
 
   _playTone(freq, type, startTime, duration, volume, dest, cutoff = 1800) {

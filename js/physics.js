@@ -7,6 +7,7 @@ export class PhysicsWorld {
     this.gravity = 760; // px/s^2
     this.airDrag = 0.999;
     this.subSteps = 4;
+    this.tempoMultiplier = 1.0;
 
     this.balls = [];
     this.segments = [];
@@ -18,6 +19,9 @@ export class PhysicsWorld {
     this.onGoalReached = null;
     this.onPendulumTick = null;
     this.onPlatformTick = null;
+    this.onRhythmSync = null;
+    this.resonancePairs = [];
+    this._lastSyncTime = -1;
     this.time = 0;
   }
 
@@ -139,12 +143,13 @@ export class PhysicsWorld {
     const subDt = clampedDt / this.subSteps;
 
     for (let s = 0; s < this.subSteps; s++) {
-      this.time += subDt;
+      this.time += subDt * this.tempoMultiplier;
       this._updateOscillators(this.time);
-      this._updatePendulums(subDt);
+      this._updatePendulums(subDt * this.tempoMultiplier);
       this._integrateBalls(subDt);
       this._resolveCollisions();
     }
+    this._detectRhythmSync();
 
     // Decay visual pulses
     for (const b of this.bumpers) {
@@ -230,6 +235,22 @@ export class PhysicsWorld {
         seg.y1 = seg.baseY1 + ny * offset;
         seg.x2 = seg.baseX2 + nx * offset;
         seg.y2 = seg.baseY2 + ny * offset;
+      }
+    }
+  }
+
+  _detectRhythmSync() {
+    this.resonancePairs = [];
+    const rhythmic = this.segments.filter((s) => s.oscillate && s.rhythmPulse > 0.65);
+    if (rhythmic.length >= 2) {
+      for (let i = 0; i < rhythmic.length - 1; i++) {
+        this.resonancePairs.push([rhythmic[i], rhythmic[i + 1]]);
+      }
+      if (this.time - this._lastSyncTime > 0.6) {
+        this._lastSyncTime = this.time;
+        if (this.onRhythmSync) {
+          this.onRhythmSync(this.resonancePairs);
+        }
       }
     }
   }

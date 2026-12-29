@@ -199,6 +199,17 @@ world.onPlatformTick = () => {
   }
 };
 
+world.onRhythmSync = (pairs) => {
+  if (gameStarted && overlay.classList.contains('hidden')) {
+    audio.playResonance();
+    for (const [a, b] of pairs) {
+      const mx = (a.x1 + a.x2 + b.x1 + b.x2) * 0.25;
+      const my = (a.y1 + a.y2 + b.y1 + b.y2) * 0.25;
+      shockwaves.push({ x: mx, y: my, r: 10, maxR: 75, alpha: 0.85, color: '#fbbf24' });
+    }
+  }
+};
+
 world.onCollision = ({ x, y, speed, kind }) => {
   audio.playBounce(speed, kind);
   const color = kind === 'bumper' ? '#fbbf24' : '#f59e0b';
@@ -872,6 +883,10 @@ function loop(now) {
   cavern.update(dt);
   handleKeyboardWeightSlide(dt);
   if (gameStarted) {
+    // Dynamic tempo modulation synchronized across music, pendulums, and platforms
+    const tempo = 1.0 + 0.22 * Math.sin(world.time * 0.25);
+    world.tempoMultiplier = tempo;
+    audio.setTempo(112 * tempo);
     world.step(dt);
   }
   render(dt);

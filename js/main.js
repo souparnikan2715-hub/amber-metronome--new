@@ -258,7 +258,9 @@ world.onGoalReached = (ball) => {
 
   const starsEarned = shots <= 1 ? 3 : shots <= 3 ? 2 : 1;
   const baseBonus = Math.max(100, 500 - (shots - 1) * 75);
-  const starReward = starsEarned * 150;
+  const dryLevers = world.levers.filter((l) => !l.submerged).length;
+  const dryBonus = dryLevers > 0 ? dryLevers * 250 : 0;
+  const starReward = starsEarned * 150 + dryBonus;
   const totalBonus = baseBonus + starReward;
   score += totalBonus;
   updateHud();
@@ -997,7 +999,20 @@ function loop(now) {
     const tempo = 1.0 + 0.22 * Math.sin(world.time * 0.25);
     world.tempoMultiplier = tempo;
     audio.setTempo(112 * tempo);
-    world.step(dt);
+    world.step(dt, cavern.waterLevel);
+
+    // Underwater bubbles & sound effects for submerged pendulums/platforms
+    for (const p of world.pendulums) {
+      if (p.underwater && Math.random() < dt * 5) {
+        cavern.spawnBubble(p.wx, p.wy);
+        if (Math.random() < 0.35) audio.playBubble();
+      }
+    }
+    for (const seg of world.segments) {
+      if (seg.oscillate && (seg.y1 >= cavern.waterLevel || seg.y2 >= cavern.waterLevel) && Math.random() < dt * 4) {
+        cavern.spawnBubble((seg.x1 + seg.x2) * 0.5, Math.max(seg.y1, seg.y2));
+      }
+    }
   }
   render(dt);
   requestAnimationFrame(loop);

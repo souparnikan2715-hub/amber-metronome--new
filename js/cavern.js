@@ -29,11 +29,24 @@ export class AmberCavern {
     this.minWaterLevel = height - 135;
     this.waterRiseSpeed = 3.2; // px/s
     this.splashes = [];
+    this.bubbles = [];
   }
 
   resetWater() {
     this.waterLevel = this.height - 28;
     this.splashes = [];
+    this.bubbles = [];
+  }
+
+  spawnBubble(x, y) {
+    if (this.bubbles.length > 45) return;
+    this.bubbles.push({
+      x: x + (Math.random() - 0.5) * 18,
+      y,
+      r: 2 + Math.random() * 3.5,
+      vy: 28 + Math.random() * 35,
+      life: 1.2 + Math.random() * 0.8,
+    });
   }
 
   surgeWater(amount = 45) {
@@ -79,6 +92,13 @@ export class AmberCavern {
       s.y += s.vy * dt;
       s.life -= dt;
       if (s.life <= 0) this.splashes.splice(i, 1);
+    }
+    for (let i = this.bubbles.length - 1; i >= 0; i--) {
+      const b = this.bubbles[i];
+      b.y -= b.vy * dt;
+      b.x += Math.sin(this.time * 4 + i) * 8 * dt;
+      b.life -= dt;
+      if (b.life <= 0 || b.y <= this.waterLevel) this.bubbles.splice(i, 1);
     }
   }
 
@@ -168,6 +188,16 @@ export class AmberCavern {
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Underwater bubbles
+    for (const b of this.bubbles) {
+      ctx.globalAlpha = 0.65;
+      ctx.strokeStyle = '#a5f3fc';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.stroke();
     }
     ctx.restore();
   }

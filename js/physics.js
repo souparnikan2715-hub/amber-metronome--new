@@ -152,14 +152,14 @@ export class PhysicsWorld {
     };
   }
 
-  step(dt) {
+  step(dt, waterLevel = 9999) {
     const clampedDt = Math.min(dt, 0.033);
     const subDt = clampedDt / this.subSteps;
 
     for (let s = 0; s < this.subSteps; s++) {
       this.time += subDt * this.tempoMultiplier;
-      this._updateOscillators(this.time);
-      this._updatePendulums(subDt * this.tempoMultiplier);
+      this._updateOscillators(this.time, waterLevel);
+      this._updatePendulums(subDt * this.tempoMultiplier, waterLevel);
       this._integrateBalls(subDt);
       this._resolveCollisions();
     }
@@ -180,7 +180,7 @@ export class PhysicsWorld {
     }
   }
 
-  _updatePendulums(dt) {
+  _updatePendulums(dt, waterLevel = 9999) {
     for (const p of this.pendulums) {
       // Smoothly interpolate weightRatio toward targetWeightRatio
       const diff = p.targetWeightRatio - p.weightRatio;
@@ -190,9 +190,12 @@ export class PhysicsWorld {
         p.weightRatio = p.targetWeightRatio;
       }
 
+      const underwater = p.wy >= waterLevel;
+      p.underwater = underwater;
       const prevAngle = p.angle;
       const effLen = Math.max(80, p.arm1Len + p.arm2Len * p.weightRatio);
-      const angAcc = -(this.gravity / effLen) * Math.sin(p.angle) - p.damping * p.angVel;
+      const drag = underwater ? p.damping * 8 + 0.35 : p.damping;
+      const angAcc = -(this.gravity / effLen) * Math.sin(p.angle) - drag * p.angVel;
       p.angVel += angAcc * dt;
       p.angle += p.angVel * dt;
       this._syncPendulumCoords(p);

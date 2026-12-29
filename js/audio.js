@@ -241,6 +241,22 @@ export class AudioEngine {
     this._playTone(170, 'triangle', now + 0.03, 0.18, 0.12, this.sfxGain, 650);
   }
 
+  playBubble() {
+    if (!this.sfxEnabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(320 + Math.random() * 140, now);
+    osc.frequency.exponentialRampToValueAtTime(680 + Math.random() * 180, now + 0.08);
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.1);
+  }
+
   playWarningBeep() {
     if (!this.sfxEnabled || !this.ctx) return;
     const now = this.ctx.currentTime;

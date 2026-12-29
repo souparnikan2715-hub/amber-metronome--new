@@ -113,8 +113,11 @@ export class AudioEngine {
         this._playTone(bassNotes[idx], 'triangle', now, 0.22, this._intense ? 0.34 : 0.28, this.musicGain, this._intense ? 780 : 520);
       }
 
-      // Warm arpeggio pluck
+      // Warm arpeggio pluck (with epic octave shimmer in intense mode)
       this._playTone(arpNotes[idx], 'sine', now, 0.18, 0.14, this.musicGain, 1200);
+      if (this._intense && idx % 2 === 1) {
+        this._playTone(arpNotes[idx] * 2, 'sine', now, 0.14, 0.06, this.musicGain, 2600);
+      }
 
       // Subtle metronome click on beat 0 and 4
       if (idx % 4 === 0) {

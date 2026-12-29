@@ -30,6 +30,9 @@ export class AmberCavern {
     this.waterRiseSpeed = 3.2; // px/s
     this.splashes = [];
     this.bubbles = [];
+    this.lightningTimer = 4.5;
+    this.lightningAlpha = 0;
+    this.lightningBolt = [];
   }
 
   resetWater() {
@@ -74,6 +77,22 @@ export class AmberCavern {
 
   update(dt, rising = false) {
     this.time += dt;
+    this.lightningTimer -= dt;
+    if (this.lightningTimer <= 0) {
+      this.lightningTimer = 5 + Math.random() * 6;
+      this.lightningAlpha = 0.85;
+      let lx = 120 + Math.random() * (this.width - 240);
+      let ly = 0;
+      this.lightningBolt = [{ x: lx, y: ly }];
+      for (let i = 0; i < 6; i++) {
+        lx += (Math.random() - 0.5) * 65;
+        ly += 35 + Math.random() * 30;
+        this.lightningBolt.push({ x: lx, y: ly });
+      }
+    }
+    if (this.lightningAlpha > 0) {
+      this.lightningAlpha = Math.max(0, this.lightningAlpha - dt * 2.8);
+    }
     if (rising && this.waterLevel > this.minWaterLevel) {
       this.waterLevel = Math.max(this.minWaterLevel, this.waterLevel - this.waterRiseSpeed * dt);
     }
@@ -137,6 +156,22 @@ export class AmberCavern {
     // Glowing amber crystals
     for (const c of this.crystals) {
       this._drawCrystal(ctx, c);
+    }
+
+    // Cinematic cavern lightning
+    if (this.lightningAlpha > 0.02 && this.lightningBolt.length > 1) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(254, 243, 199, ${this.lightningAlpha.toFixed(2)})`;
+      ctx.shadowColor = '#fbbf24';
+      ctx.shadowBlur = 18;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(this.lightningBolt[0].x, this.lightningBolt[0].y);
+      for (let i = 1; i < this.lightningBolt.length; i++) {
+        ctx.lineTo(this.lightningBolt[i].x, this.lightningBolt[i].y);
+      }
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Floating ambient cavern embers

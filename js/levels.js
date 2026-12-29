@@ -127,5 +127,11 @@ export const LEVELS = [
       { x: 260, y: 45, arm1Len: 60, arm2Len: 150, angle: 0.55, weightRatio: 0.4, nodes: 3, tone: 'crystal' },
       { x: 680, y: 45, arm1Len: 70, arm2Len: 170, angle: -0.65, weightRatio: 0.8, nodes: 2, tone: 'brass' },
     ],
+    levers: [
+      { x: 180, y: 400, targetSegmentIndex: 2 },
+    ],
+    resinEmitters: [
+      { x: 460, y: 12, interval: 4.5, speed: 125, phase: 1.5 },
+    ],
   },
 ];

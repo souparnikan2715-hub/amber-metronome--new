@@ -24,6 +24,7 @@ export class PhysicsWorld {
     this.onPlatformTick = null;
     this.onRhythmSync = null;
     this.onResinHarden = null;
+    this.onResinWaterHit = null;
     this.resonancePairs = [];
     this._lastSyncTime = -1;
     this.time = 0;
@@ -178,7 +179,7 @@ export class PhysicsWorld {
       this.time += subDt * this.tempoMultiplier;
       this._updateOscillators(this.time, waterLevel);
       this._updatePendulums(subDt * this.tempoMultiplier, waterLevel);
-      this._updateResin(subDt);
+      this._updateResin(subDt, waterLevel);
       this._integrateBalls(subDt);
       this._resolveCollisions();
     }
@@ -199,7 +200,7 @@ export class PhysicsWorld {
     }
   }
 
-  _updateResin(dt) {
+  _updateResin(dt, waterLevel = 9999) {
     for (const em of this.resinEmitters) {
       em.timer -= dt;
       em.warning = em.timer < 1.0 ? 1.0 - em.timer : 0;
@@ -216,6 +217,8 @@ export class PhysicsWorld {
       d.y += d.vy * dt;
 
       let hit = d.y >= this.height - 25;
+      const hitWater = d.y >= waterLevel;
+      if (hitWater) hit = true;
       if (!hit) {
         for (const seg of this.segments) {
           const minX = Math.min(seg.x1, seg.x2) - d.radius;
@@ -236,7 +239,8 @@ export class PhysicsWorld {
         if (this.bumpers.length < 18) {
           this.addBumper({ x: d.x, y: d.y, radius: 13, restitution: 0.78 });
         }
-        if (this.onResinHarden) this.onResinHarden(d.x, d.y);
+        if (hitWater && this.onResinWaterHit) this.onResinWaterHit(d.x, waterLevel);
+        else if (this.onResinHarden) this.onResinHarden(d.x, d.y);
       }
     }
   }

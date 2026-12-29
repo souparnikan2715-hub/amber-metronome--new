@@ -262,6 +262,13 @@ export class AudioEngine {
     osc.stop(now + 0.1);
   }
 
+  playResinHarden() {
+    if (!this.sfxEnabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    this._playTone(390, 'triangle', now, 0.12, 0.14, this.sfxGain, 1600);
+    this._playTone(585, 'sine', now + 0.04, 0.14, 0.1, this.sfxGain, 2200);
+  }
+
   playWarningBeep() {
     if (!this.sfxEnabled || !this.ctx) return;
     const now = this.ctx.currentTime;

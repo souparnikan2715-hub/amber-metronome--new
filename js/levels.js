@@ -24,6 +24,10 @@ export const LEVELS = [
     levers: [
       { x: 220, y: 525, targetSegmentIndex: 0 },
     ],
+    resinEmitters: [
+      { x: 375, y: 12, interval: 5.5, speed: 95, phase: 2.0 },
+      { x: 640, y: 12, interval: 4.2, speed: 135, phase: 0.8 },
+    ],
   },
   {
     name: 'Bumper Ricochet',

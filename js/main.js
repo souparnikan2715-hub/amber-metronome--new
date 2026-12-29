@@ -178,6 +178,11 @@ function loadLevel(idx) {
       world.addLever(l);
     }
   }
+  if (lvl.resinEmitters) {
+    for (const r of lvl.resinEmitters) {
+      world.addResinEmitter(r);
+    }
+  }
   world.setGoal(lvl.goal);
 
   updateHud();
@@ -233,6 +238,21 @@ world.onRhythmSync = (pairs) => {
       const my = (a.y1 + a.y2 + b.y1 + b.y2) * 0.25;
       shockwaves.push({ x: mx, y: my, r: 10, maxR: 75, alpha: 0.85, color: '#fbbf24' });
     }
+  }
+};
+
+world.onResinHarden = (x, y) => {
+  if (gameStarted && overlay.classList.contains('hidden')) {
+    audio.playResinHarden();
+    spawnParticles(x, y, '#f59e0b', 10);
+  }
+};
+
+world.onResinWaterHit = (x, y) => {
+  if (gameStarted && overlay.classList.contains('hidden')) {
+    cavern.spawnSplash(x, y);
+    audio.playWaterSplash();
+    audio.playResinHarden();
   }
 };
 
@@ -743,6 +763,27 @@ function render(dt) {
     ctx.restore();
   }
 
+  // Resin Emitters, Warning Indicators & Falling Droplets
+  for (const em of world.resinEmitters) {
+    ctx.fillStyle = '#92400e';
+    ctx.beginPath();
+    ctx.arc(em.x, em.y, 8, 0, Math.PI);
+    ctx.fill();
+    if (em.warning > 0) {
+      ctx.strokeStyle = `rgba(251, 191, 36, ${em.warning.toFixed(2)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(em.x, em.y + 6, 6 + em.warning * 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  for (const d of world.resinDroplets) {
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   // 2-Node Pendulums with Movable Amber Weight
   for (const p of world.pendulums) {
     // Rod
@@ -996,8 +1037,9 @@ function loop(now) {
   }
 
   if (gameStarted) {
-    // Dynamic tempo modulation synchronized across music, pendulums, and platforms
-    const tempo = 1.0 + 0.22 * Math.sin(world.time * 0.25);
+    // Dynamic tempo modulation scaled by level difficulty
+    const baseTempo = 1.0 + currentLevelIdx * 0.08;
+    const tempo = baseTempo + 0.22 * Math.sin(world.time * 0.25);
     world.tempoMultiplier = tempo;
     audio.setTempo(112 * tempo);
     world.step(dt, cavern.waterLevel);
